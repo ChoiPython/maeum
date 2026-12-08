@@ -65,6 +65,8 @@ export class GardenView {
   private forest = new ForestGlade();
   readonly lake = new LakeScene();
   private focus: 'forest' | 'lake' | null = null;
+  private lakesideSky = new THREE.Color('#cfdfd8');
+  private lakesideMist = new THREE.Color('#b7cfc5');
   private modelRoot = new THREE.Group();
   private placements: Placement[] = [];
   private fpsFrames = 0;
@@ -236,10 +238,14 @@ export class GardenView {
     }
     const center = this.forest.root.position;
     const forestPresence = this.navigation.forestPresence;
-    for (const sign of this.signs) sign.material.opacity = 1 - THREE.MathUtils.smoothstep(forestPresence, .2, .86);
+    const lakePresence = this.navigation.lakePresence;
+    for (const sign of this.signs) sign.material.opacity = 1 - THREE.MathUtils.smoothstep(Math.max(forestPresence, lakePresence), .2, .86);
     this.forest.update(this.breathing, delta, Math.hypot(x - center.x, z - center.z), forestPresence,
       this.focus === 'forest', this.player.visible ? THREE.MathUtils.smoothstep(this.navigation.forestFraming, .4, .9) : 1,
       this.scene.background as THREE.Color, this.scene.fog as THREE.FogExp2);
+    const shore = this.focus === 'lake' ? 1 : lakePresence;
+    (this.scene.background as THREE.Color).lerp(this.lakesideSky, shore * .76);
+    (this.scene.fog as THREE.FogExp2).color.lerp(this.lakesideMist, shore * .74);
     this.lake.update(now, delta);
     const camera = this.focus === 'forest' ? this.forest.camera : this.focus === 'lake' ? this.lake.camera : this.camera;
     this.renderer.render(this.scene, camera);

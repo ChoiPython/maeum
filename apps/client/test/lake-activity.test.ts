@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LakeActivity } from '../src/lake-activity.js';
+import { LakeActivity, leafNoteLimit, readLeafNote } from '../src/lake-activity.js';
 import { settings } from '../../../shared/runtime.js';
+
+test('잎 한 줄은 한글 자모·복합 이모지를 온전히 담고 표시할 공백만 다듬는다', () => {
+  const word = '가';
+  assert.deepEqual(readLeafNote('  가  나 '), { draft: '  가  나 ', label: '가 나', length: 7 });
+  assert.equal(readLeafNote(' \t ').label, '');
+  assert.equal(readLeafNote('<바람>').label, '<바람>');
+  for (const letter of [word, '🧑🏽‍🌾', '🇰🇷']) {
+    const capped = readLeafNote(letter.repeat(leafNoteLimit) + '끝');
+    assert.equal(capped.length, leafNoteLimit);
+    assert.equal(capped.draft, letter.repeat(leafNoteLimit));
+    assert.equal(capped.label, capped.draft);
+  }
+});
 
 test('잎을 한 번만 띄우고 숨긴 시간을 제외한 6초 뒤에 도착한다', () => {
   const lake = new LakeActivity();

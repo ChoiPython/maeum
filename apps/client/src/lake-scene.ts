@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { settings } from '../../../shared/runtime.js';
 import type { LakeSceneApi } from '../../../shared/contracts.js';
 import { LakeActivity } from './lake-activity.js';
+import { makeLeafLettering } from './leaf-lettering.js';
 import { disposeObjectResources } from './blender-models.js';
 
 const waterLevel = .075;
 const radius = 5.6;
 const tau = Math.PI * 2;
+const impactProgress = .12;
 
 function waterSurface() {
   const material = new THREE.ShaderMaterial({
@@ -76,8 +78,11 @@ export class LakeScene implements LakeSceneApi {
   private motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private clock = new LakeActivity();
   private complete: (() => void) | null = null;
+  private impact: (() => void) | null = null;
+  private lettering: ReturnType<typeof makeLeafLettering> | null = null;
   private time = 0;
   private focused = false;
+  private framingScale = 1;
   private placed = true;
   private origin = new THREE.Vector3(-.72, 0, .68);
   private path = new THREE.CatmullRomCurve3([
@@ -192,9 +197,14 @@ export class LakeScene implements LakeSceneApi {
 
   resize(aspect: number) {
     this.camera.aspect = aspect;
-    const distance = aspect < .8 ? 1.18 : 1;
-    this.camera.position.copy(this.root.position).add(new THREE.Vector3(.35,4.65*distance,5.5*distance));
-    this.camera.lookAt(this.root.position.x, .03, this.root.position.z + 1.24);
+    // Keep both ends of the drift above the action panel, including short landscape screens.
+    const compact = 1 - THREE.MathUtils.smoothstep(window.innerHeight, 430, 610);
+    const distance = Math.max(1.08 + .87 * compact, .69 / Math.max(.1, aspect));
+    const centerX = this.root.position.x - (aspect < .75 ? .20 : 0);
+    const centerZ = this.root.position.z + 2.72 * compact;
+    this.framingScale = Math.min(1.43, 1 + (distance / 1.08 - 1) * .7);
+    this.camera.position.set(centerX + .35, 4.65 * distance, centerZ + 5.5 * distance);
+    this.camera.lookAt(centerX, .03, centerZ + 1.24);
     this.camera.updateProjectionMatrix();
   }
 
@@ -204,22 +214,49 @@ export class LakeScene implements LakeSceneApi {
     if (!focused) this.cancelRelease();
   }
 
-  showLeaf(placed: boolean) { this.placed = placed; this.leaf.visible = this.focused && placed; }
+  showLeaf(placed: boolean) {
+    this.placed = placed;
+    this.leaf.visible = this.focused && placed;
+    if (!placed) this.setLeafText('');
+  }
+
+  setLeafText(value: string) {
+    const text = this.focused && this.placed ? value.trim() : '';
+    if (text === (this.lettering?.text ?? '')) return;
+    if (this.lettering) {
+      const { sprite } = this.lettering;
+      this.root.remove(sprite);
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+      this.lettering = null;
+    }
+    if (text) {
+      this.lettering = makeLeafLettering(text);
+      this.root.add(this.lettering.sprite);
+    }
+  }
 
   hitLeaf(clientX: number, clientY: number, bounds: DOMRect) {
     if (!this.focused || !this.leaf.visible || bounds.width <= 0 || bounds.height <= 0) return false;
     this.pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, 1 - (clientY - bounds.top) / bounds.height * 2);
     this.ray.setFromCamera(this.pointer,this.camera);
-    return this.ray.intersectObject(this.leaf,true).length > 0;
+    return this.ray.intersectObject(this.leaf, true).length > 0 ||
+      (this.lettering !== null && this.ray.intersectObject(this.lettering.sprite).length > 0);
   }
 
-  playRelease(onComplete: () => void) {
+  playRelease(onComplete: () => void, onImpact?: () => void) {
     if (!this.focused || !this.placed || !this.clock.start(performance.now())) return false;
-    this.complete = onComplete; return true;
+    this.complete = onComplete;
+    this.impact = onImpact ?? null;
+    return true;
   }
   pause() { this.clock.pause(performance.now()); }
   resume() { this.clock.resume(performance.now()); }
-  cancelRelease() { this.clock.reset(); this.complete = null; this.rings.forEach(r => { r.visible = false; }); }
+  cancelRelease() {
+    this.clock.reset(); this.complete = this.impact = null;
+    this.rings.forEach(r => { r.visible = false; });
+    this.setLeafText('');
+  }
 
   update(now: number, delta: number) {
     const reduced = this.motion.matches;
@@ -228,23 +265,41 @@ export class LakeScene implements LakeSceneApi {
     if (!this.focused) return;
     this.clock.advance(now);
     const p = this.clock.progress;
-    const travel = THREE.MathUtils.smoothstep(p, .13, .97);
-    this.path.getPoint(travel,this.leaf.position);
-    const hover = 1 - THREE.MathUtils.smoothstep(p, 0, .13);
-    this.leaf.position.y = .109 + hover * (reduced ? .06 : .44);
-    this.leaf.scale.setScalar(1.56 - .35 * travel);
+    const travel = THREE.MathUtils.smoothstep(p, impactProgress, .97);
+    this.path.getPoint(travel, this.leaf.position);
+    const toss = Math.min(1, p / impactProgress);
+    const airborne = 1 - toss;
+    const arc = 4 * toss * airborne;
+    this.leaf.position.x -= (reduced ? 0 : .14) * airborne;
+    this.leaf.position.z += (reduced ? 0 : .52) * airborne;
+    this.leaf.position.y = .109 + (reduced ? .06 * airborne : .46 * airborne + .25 * arc);
+    this.leaf.scale.setScalar((1.80 - .34 * travel) * this.framingScale);
     this.leaf.rotation.order = 'YXZ';
-    this.leaf.rotation.set(.06*hover, -.78 + .9*travel + (reduced ? 0 : .085*Math.sin(tau*p)), -.16*hover);
-    const opacity = 1 - THREE.MathUtils.smoothstep(p, .76, 1);
+    this.leaf.rotation.set(.06 * airborne, -1.17 + .56 * travel + (reduced ? 0 : .11 * arc), -.13 * airborne);
+    const opacity = 1 - THREE.MathUtils.smoothstep(p, .83, 1);
     this.leafMaterials.forEach(mat => { mat.opacity = opacity; });
-    this.rings.forEach((ring,i) => {
-      const age = (p - (.12 + .16 * i)) / .40;
-      ring.visible = this.clock.phase === 'drifting' && age > 0 && age < 1;
+    if (this.lettering) {
+      const { sprite, width, height } = this.lettering;
+      sprite.position.copy(this.leaf.position);
+      sprite.position.y += .084 * this.leaf.scale.y;
+      const pixel = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.max(1, window.innerHeight);
+      const size = pixel * (1 - .12 * travel) * THREE.MathUtils.clamp(window.innerHeight / 510, .80, 1);
+      sprite.scale.set(width * size, height * size, 1);
+      sprite.material.opacity = opacity;
+    }
+    if (p >= impactProgress && this.impact) {
+      const onImpact = this.impact; this.impact = null;
+      onImpact();
+    }
+    this.rings.forEach((ring, i) => {
+      const start = impactProgress + i * .115;
+      const age = (p - start) / .34;
+      ring.visible = this.clock.phase === 'drifting' && age >= 0 && age < 1;
       if (!ring.visible) return;
-      const start = THREE.MathUtils.smoothstep(.12+.16*i,.13,.97);
-      this.path.getPoint(start,ring.position); ring.position.y = .097;
-      ring.scale.setScalar(.14 + (reduced ? .28 : 1.02 * age));
-      ring.material.opacity = .72 * Math.sin(age*Math.PI);
+      const releasePoint = THREE.MathUtils.smoothstep(start, impactProgress, .97);
+      this.path.getPoint(releasePoint, ring.position); ring.position.y = .097;
+      ring.scale.setScalar(.19 + (reduced ? .30 : 1.08) * age);
+      ring.material.opacity = (.74 - .09 * i) * (1 - age) ** 1.2;
     });
     if (this.clock.phase === 'arrived' && this.complete) {
       const notify = this.complete; this.complete = null; this.showLeaf(false); notify();

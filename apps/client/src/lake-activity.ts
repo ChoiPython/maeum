@@ -1,5 +1,18 @@
 import { settings } from '../../../shared/runtime.js';
 
+export const leafNoteLimit = 32;
+const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+
+export function readLeafNote(value: string) {
+  const letters: string[] = [];
+  for (const { segment } of graphemes.segment(value)) {
+    if (letters.length === leafNoteLimit) break;
+    letters.push(segment);
+  }
+  const draft = letters.join('');
+  return { draft, label: draft.trim().replace(/\s+/gu, ' '), length: letters.length };
+}
+
 /** Active time for one launch. A hidden tab contributes no time to the drift. */
 export class LakeActivity {
   private sampledAt: number | null = null;

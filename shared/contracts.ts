@@ -47,8 +47,10 @@ export interface ForestSceneApi {
 }
 
 export interface LakeSceneApi {
-  /** 이미 실행 중이면 false. 범주를 인자로 받거나 공유하지 않습니다. */
-  playRelease(onComplete: () => void): boolean;
+  /** 이 방문자의 나뭇잎에 표시할 로컬 문구. 빈 문자열은 글자를 지웁니다. */
+  setLeafText(text: string): void;
+  /** 수면 접촉과 도착을 각각 한 번 알립니다. 이미 진행 중이면 false입니다. */
+  playRelease(onComplete: () => void, onImpact?: () => void): boolean;
   pause(): void;
   resume(): void;
   cancelRelease(): void;

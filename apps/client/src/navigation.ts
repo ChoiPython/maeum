@@ -3,6 +3,7 @@ import { isWalkable, settings, zoneAt } from '../../../shared/runtime.js';
 
 const origin = new THREE.Vector2();
 const forestCenter = settings.world.zones.find(zone => zone.id === 'forest')!.center;
+const lakeCenter = settings.world.zones.find(zone => zone.id === 'lake')!.center;
 const movementKey = /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/;
 
 export class GardenNavigation {
@@ -11,8 +12,10 @@ export class GardenNavigation {
   private keys = new Set<string>();
   private zoom = 1;
   private forestBlend = 0;
+  private lakeBlend = 0;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  get lakePresence() { return this.lakeBlend; }
   get forestPresence() { return this.forestBlend; }
   get forestFraming() { return this.reducedMotion.matches ? 0 : this.forestBlend; }
   private pitch = -0.04;
@@ -113,7 +116,7 @@ export class GardenNavigation {
 
   respawn() {
     const { x, z, yaw } = settings.world.spawn;
-    this.forestBlend = 0;
+    this.forestBlend = this.lakeBlend = 0;
     this.player.position.set(x, 0, z);
     this.player.rotation.y = yaw;
     this.clearInput();
@@ -130,6 +133,7 @@ export class GardenNavigation {
     if (this.enabled && document.visibilityState === 'visible') this.move(delta);
     const zone = zoneAt(this.player.position.x, this.player.position.z);
     this.forestBlend = THREE.MathUtils.damp(this.forestBlend, zone === 'forest' ? 1 : 0, 2.35, delta);
+    this.lakeBlend = THREE.MathUtils.damp(this.lakeBlend, zone === 'lake' ? 1 : 0, 2.35, delta);
     this.updateCamera(1 - Math.exp(-4 * delta));
     return zone;
   }
@@ -160,14 +164,19 @@ export class GardenNavigation {
       this.camera.position.set(x, settings.world.camera.eyeHeightM, z);
       this.camera.rotation.set(this.pitch, this.player.rotation.y - Math.PI, 0);
     } else {
-      // Move from the map view to the tree line without taking over the visitor's controls or wheel zoom.
+      // Keep north up and retain the visitor's wheel zoom as the camera comes down to the bank.
       const forest = THREE.MathUtils.smoothstep(this.forestFraming, 0, 1);
-      const height = THREE.MathUtils.lerp(25, 6.1, forest) * this.zoom;
-      const distance = THREE.MathUtils.lerp(30, 9.2, forest) * this.zoom;
-      this.camera.position.lerp(this.cameraTarget.set(x, height, z + distance), blend);
+      const lake = this.reducedMotion.matches ? 0 : THREE.MathUtils.smoothstep(this.lakeBlend, 0, 1);
+      const towardWaterX = lakeCenter.x - x, towardWaterZ = lakeCenter.z - z;
+      const northBank = Math.max(0, towardWaterZ);
+      const height = THREE.MathUtils.lerp(THREE.MathUtils.lerp(25, 6.1, forest), 5.8 + .22 * northBank, lake);
+      const distance = THREE.MathUtils.lerp(THREE.MathUtils.lerp(30, 9.2, forest), 9.4 + .65 * northBank, lake);
+      this.camera.position.lerp(this.cameraTarget.set(x, height * this.zoom, z + distance * this.zoom), blend);
       const towardFlowerX = THREE.MathUtils.clamp((forestCenter.x - x) * .26, -2.0, 2.0);
       const towardFlowerZ = THREE.MathUtils.clamp((forestCenter.z - z) * .23, -1.8, 1.8);
-      this.camera.lookAt(x + forest * towardFlowerX, 1.1 * forest, z + THREE.MathUtils.lerp(-7, -1.8 + towardFlowerZ, forest));
+      const targetX = THREE.MathUtils.lerp(forest * towardFlowerX, .46 * towardWaterX, lake);
+      const targetZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-7, -1.8 + towardFlowerZ, forest), .42 * towardWaterZ - .8, lake);
+      this.camera.lookAt(x + targetX, THREE.MathUtils.lerp(1.1 * forest, .48, lake), z + targetZ);
     }
   }
 
