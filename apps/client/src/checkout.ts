@@ -1,7 +1,8 @@
 import './checkout.css';
 import type { ActivityZoneId, Rating, SessionState } from '../../../shared/contracts.js';
 import { content, emotions, zoneLabel } from '../../../shared/runtime.js';
-import { compareWalkSurvey, surveyEncouragement, surveyQuestions, surveyScale } from '../../../shared/walk-survey.js';
+import { compareWalkSurvey, surveyQuestions, surveyScale } from '../../../shared/walk-survey.js';
+import { walkQuote } from '../../../shared/walk-quotes.js';
 import { readSurveyAnswers, surveyFields } from './survey-fields.js';
 
 type CheckoutActions = {
@@ -61,7 +62,7 @@ function reflectionView(heading: string, answers: ReturnType<typeof compareWalkS
 function resultView(session: SessionState, systemViewed: boolean, receivedSupport: boolean) {
   const result = compareWalkSurvey(session.surveyEmotionId, session.before, session.after);
   const observation = describeChanges(result.rows);
-  const encouragement = surveyEncouragement(session.surveyEmotionId, result.outcome, session.encouragementSeed);
+  const quote = walkQuote(session.surveyEmotionId, result.outcome, session.encouragementSeed);
   const rows = result.rows.filter(row => row.before !== null || row.after !== null).map(({ question, before, after, change }) => {
     let movement = '한쪽만 응답';
     if (before !== null && after !== null) {
@@ -82,15 +83,18 @@ function resultView(session: SessionState, systemViewed: boolean, receivedSuppor
       <div class="checkout-seed" aria-hidden="true"><i></i></div>
       <div><h2 id="checkout-title" tabindex="-1">오늘의 산책</h2><p>${content.ui.seed}</p></div>
     </header>
+    <section id="checkout-encouragement" aria-labelledby="checkout-encouragement-title">
+      <h3 id="checkout-encouragement-title">오늘의 명언</h3>
+      <figure>
+        <blockquote cite="${quote.source}"><p>${quote.text}</p></blockquote>
+        <figcaption>${quote.author} · <a href="${quote.source}" target="_blank" rel="noopener noreferrer"><cite>${quote.work}</cite> 원문<span class="sr-only"> (새 탭에서 열림)</span></a></figcaption>
+      </figure>
+    </section>
     <section id="checkout-feedback" data-outcome="${result.outcome}" aria-labelledby="checkout-feedback-title">
       <h3 id="checkout-feedback-title">${result.headline}</h3>
       ${observation ? `<p id="checkout-observation">${observation}</p>` : ''}
       <p>${result.summary}</p>
     </section>
-    <aside id="checkout-encouragement" aria-labelledby="checkout-encouragement-title">
-      <h3 id="checkout-encouragement-title">정원이 건네는 한마디</h3>
-      <p>${encouragement}</p>
-    </aside>
     <section class="checkout-comparison">
       <div class="checkout-section-heading"><h3>산책 전후의 마음 상태</h3>
         <button type="button" class="checkout-link" id="checkout-review">마무리 응답 수정</button></div>
@@ -177,7 +181,7 @@ export class WalkCheckout {
     const intro = emotion ? `출발할 때 고른 마음은 ‘${emotion.label}’였어요. ` : '';
     this.dialog.dataset.step = 'ratings';
     this.dialog.innerHTML = `<h2 id="checkout-title" tabindex="-1">산책을 마치며</h2>
-      <p class="checkout-intro">${intro}지금의 마음과 산책 중 기억에 남은 순간을 떠올려 보세요. 답하고 싶은 항목만 골라도 돼요.</p>
+      <p class="checkout-intro">${intro}답하고 싶은 항목만 골라도 돼요.</p>
       <form id="checkout-form">
         ${surveyFields(surveyQuestions(surveyEmotionId, 'after'), after, 'after')}
         <div class="checkout-actions checkout-survey-actions">

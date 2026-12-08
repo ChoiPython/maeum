@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { EmotionId, SurveyAnswers } from '../../../shared/contracts.js';
-import { compareWalkSurvey, surveyEncouragement, surveyQuestions, surveyScale, type SurveyOutcome } from '../../../shared/walk-survey.js';
+import { compareWalkSurvey, surveyQuestions, surveyScale, type SurveyOutcome } from '../../../shared/walk-survey.js';
+import { walkQuote } from '../../../shared/walk-quotes.js';
 
 const emotions: readonly (EmotionId | null)[] = ['anxiety', 'overloaded', 'lonely', 'tired', 'calm', null];
 
@@ -106,15 +107,21 @@ test('단계가 바뀐 응답, 다른 감정 문항, 범위 밖의 값은 비교
   assert.deepEqual(result.afterOnly, []);
 });
 
-test('같은 산책 결과에는 같은 응원이 남고 다른 산책과 변화 방향에는 다양한 응원이 나온다', () => {
+test('모든 산책 결과에서 작가와 작품의 출처가 있는 한국어 명언을 고른다', () => {
   const outcomes: SurveyOutcome[] = ['improved', 'harder', 'unchanged', 'mixed', 'unpaired'];
-  for (const outcome of outcomes) {
-    const general = surveyEncouragement(null, outcome, .1);
-    assert.notEqual(general, surveyEncouragement(null, outcome, .99));
-    const personal = emotions.filter(emotion => emotion !== null).map(emotion => surveyEncouragement(emotion, outcome, .99));
-    assert.equal(new Set(personal).size, 5);
-    assert.equal(surveyEncouragement('tired', outcome, .99), surveyEncouragement('tired', outcome, .99));
-    assert(personal.every(phrase => phrase.length > 0 && phrase !== general));
+  for (const emotion of emotions) {
+    for (const outcome of outcomes) {
+      const selections = new Set<string>();
+      for (const seed of [0, .25, .5, .75, .99, 1]) {
+        const quote = walkQuote(emotion, outcome, seed);
+        assert.match(quote.text, /[가-힣]/);
+        assert.doesNotMatch(quote.text, /떠올려 보세요|정원에서 마음에 남은 장면/);
+        assert(quote.author.trim() && quote.work.trim());
+        assert.equal(new URL(quote.source).protocol, 'https:');
+        assert.deepEqual(walkQuote(emotion, outcome, seed), quote);
+        selections.add(quote.text);
+      }
+      assert(selections.size >= 2);
+    }
   }
-  assert.equal(new Set(outcomes.map(outcome => surveyEncouragement(null, outcome, .2))).size, outcomes.length);
 });

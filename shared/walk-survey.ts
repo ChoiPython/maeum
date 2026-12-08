@@ -196,7 +196,7 @@ export function compareWalkSurvey(emotionId: EmotionId | null, before: SurveyAns
       summary = '출발할 때의 응답이 없어 산책을 마치며 고른 답만 보여드려요.';
     } else {
       headline = '오늘의 산책을 마쳤어요';
-      summary = '이번에는 질문을 건너뛰었어요. 오늘 걸어본 공간을 돌아보세요.';
+      summary = '이번 산책은 설문 응답 없이 마쳤어요.';
     }
   } else {
     headline = headlines[outcome];
@@ -207,65 +207,4 @@ export function compareWalkSurvey(emotionId: EmotionId | null, before: SurveyAns
     summary = `출발할 때와 마칠 때 모두 답한 마음 상태 ${pairedCount}개를 비교했어요. ${changes.join(' · ')}`;
   }
   return { outcome, headline, summary, pairedCount, improvedCount, harderCount, unchangedCount, rows, beforeOnly, afterOnly };
-}
-
-type EncouragementBank = { general: readonly string[]; personal: Record<EmotionId, string> };
-const encouragements: Record<SurveyOutcome, EncouragementBank> = {
-  improved: {
-    general: ['마음이 조금 놓였던 순간을 오늘 하루에 하나만 가져가 보세요.', '지금 느끼는 작은 여유를 조금 더 누려도 좋아요.'],
-    personal: {
-      anxiety: '조금 숨 돌릴 틈이 생겼다면, 그 틈에 잠시 더 머물러도 좋아요.',
-      overloaded: '생각이 조금 정리된 틈에, 오늘 해볼 일은 하나만 골라도 좋아요.',
-      lonely: '오늘 떠올린 따뜻한 말 하나를 나 자신에게도 건네 보세요.',
-      tired: '오늘 편하게 느껴졌던 자세나 속도를 일상에서도 한 번 더 찾아보세요.',
-      calm: '한결 편안했던 순간의 풍경을 마음에 한 장 담아 가세요.',
-    },
-  },
-  harder: {
-    general: ['오늘 남은 일 중 하나쯤 내일로 미뤄도 괜찮아요.', '지금 내게 필요한 게 무엇인지 천천히 물어봐 주세요. 답은 나중에 떠올라도 좋아요.'],
-    personal: {
-      anxiety: '마음이 바빠진 지금, 다음 걸음은 준비가 될 때 내디뎌도 좋아요.',
-      overloaded: '마음에 걸리는 일이 남아 있어도 지금 잠시 책을 덮고 쉬어도 좋아요.',
-      lonely: '누군가가 필요한 마음을 소중히 여겨 주세요. 긴 이야기 대신 짧은 안부 한 줄도 좋아요.',
-      tired: '몸이 쉬고 싶다고 말하는 날에는 오늘의 계획을 더 작게 잡아도 좋아요.',
-      calm: '예상과 다른 마음도 오늘의 일부예요. 지금 편한 자리에 조금 더 머물러도 좋아요.',
-    },
-  },
-  mixed: {
-    general: ['가벼워진 마음과 아직 남은 걱정, 둘 다 내 마음으로 두어도 좋아요.', '오늘 마음을 꼭 한 단어로 정리할 필요는 없어요.'],
-    personal: {
-      anxiety: '잠시 편안했던 순간과 여전히 긴장되는 순간을 하나씩 따로 바라봐 주세요.',
-      overloaded: '조금 풀린 생각은 그대로 두고, 남은 생각은 천천히 다뤄도 좋아요.',
-      lonely: '함께하고 싶은 마음과 혼자 쉴 마음이 나란히 있어도 괜찮아요.',
-      tired: '조금 가벼워진 부분이 있어도 쉬고 싶은 만큼 더 쉬어도 좋아요.',
-      calm: '좋았던 풍경도, 문득 떠오른 걱정도 오늘 산책의 한 장면이에요.',
-    },
-  },
-  unchanged: {
-    general: ['걸음을 멈추고 내 마음을 살펴본 시간은 그 자체로 소중해요.', '오늘의 마음은 지금의 속도로 가도록 두어도 좋아요.'],
-    personal: {
-      anxiety: '긴장이 풀리는 데 걸리는 시간은 정해져 있지 않아요. 천천히 가요.',
-      overloaded: '생각이 그대로여도 모든 답을 오늘 정할 필요는 없어요.',
-      lonely: '말을 많이 나누지 않는 날에도 내가 바라는 연결은 소중해요.',
-      tired: '내 몸이 바라는 만큼 쉬려면 오늘 어떤 일을 덜어낼 수 있을까요?',
-      calm: '오늘 눈길이 오래 머문 풍경 하나를 기억해도 좋아요.',
-    },
-  },
-  unpaired: {
-    general: ['오늘 정원에서 마음에 남은 장면 하나를 떠올려 보세요.', '오늘 잠시 걸음을 늦춘 나에게 다정한 인사를 건네 보세요.'],
-    personal: {
-      anxiety: '오늘의 마음을 설명할 말이 없어도 괜찮아요. 내 속도로 돌아가요.',
-      overloaded: '생각 하나쯤은 나중에 다시 펼쳐 보아도 좋아요.',
-      lonely: '누군가에게 듣고 싶었던 한마디를 오늘은 나에게도 들려주세요.',
-      tired: '하루 사이에 나를 위한 작은 빈자리를 남겨 두세요.',
-      calm: '오늘 눈길이 오래 머문 풍경을 하나 마음에 담아 가세요.',
-    },
-  },
-};
-
-export function surveyEncouragement(emotionId: EmotionId | null, outcome: SurveyOutcome, seed: number): string {
-  const bank = encouragements[outcome];
-  const options = emotionId ? [...bank.general, bank.personal[emotionId]] : bank.general;
-  const fraction = Number.isFinite(seed) ? Math.max(0, Math.min(1, seed)) : 0;
-  return options[Math.min(options.length - 1, Math.floor(fraction * options.length))];
 }
