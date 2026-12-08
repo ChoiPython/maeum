@@ -50,7 +50,10 @@ dialog.checkout-dialog {
 .checkout-comparison [data-change="harder"] td:last-child { color: #835439; font-weight: 650; }
 .checkout-comparison td .checkout-no-answer, .checkout-comparison [data-change="unpaired"] td:last-child { color: #63725e; }
 .checkout-comparison .checkout-scale-key, .checkout-comparison .checkout-empty { margin: 6px 0; font-size: 12px; }
-.checkout-trail { margin-top: 20px; }
+.checkout-reflection, .checkout-trail { margin-top: 20px; }
+.checkout-reflection dl { margin: 0; }
+.checkout-reflection dl div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid #dce1d2; font-size: 13px; line-height: 1.5; }
+.checkout-reflection dd { margin: 0; color: #3f6048; font-weight: 600; }
 .checkout-trail dl { margin: 0; }
 .checkout-trail dl div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 13px; }
 .checkout-trail dt { font-weight: 550; }
@@ -58,5 +61,6 @@ dialog.checkout-dialog {
 @media (max-width: 400px) {
   dialog.checkout-dialog { padding: 18px 14px; }
   .checkout-result-heading { gap: 10px; }
+  .checkout-reflection dl div { grid-template-columns: 1fr; }
   .checkout-comparison th, .checkout-comparison td { padding: 7px 3px; }
 }

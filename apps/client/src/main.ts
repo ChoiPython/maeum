@@ -338,13 +338,13 @@ function showCheckinStep(step: 'emotion' | 'survey') {
   get('checkin-survey').hidden = !survey;
   const emotion = selectedEmotion();
   if (survey && emotion !== draftSurveyEmotion) {
-    questionContainer.innerHTML = surveyFields(surveyQuestions(emotion), {}, 'before');
+    questionContainer.innerHTML = surveyFields(surveyQuestions(emotion, 'before'), {}, 'before');
     draftSurveyEmotion = emotion;
   }
   get('checkin-eyebrow').textContent = entered ? '산책길 다시 고르기' : survey ? '산책 전 · 마음 살피기' : '산책 전 · 마음 고르기';
   get('checkin-title').textContent = survey ? emotions.find(option => option.id === emotion)?.label ?? '지금의 마음을 살펴볼까요?' : '지금, 어떤 마음인가요?';
   get('checkin-detail').textContent = entered ? '지금 고른 마음에 맞춰 산책길을 추천해요.' : survey
-    ? '지금 느끼는 정도를 골라주세요. 답하고 싶은 문항만 선택해도 돼요.' : '가장 가까운 마음을 골라주세요. 고르지 않으면 기본 질문으로 이어져요.';
+    ? '지금의 마음과 이번 산책에서 바라는 것을 떠올려 보세요. 답하고 싶은 문항만 골라도 돼요.' : '가장 가까운 마음을 골라주세요. 고르지 않으면 기본 질문으로 이어져요.';
   get('checkin-no-recommendation').hidden = !entered;
   get('checkin-next').textContent = entered ? '이 마음으로 산책 계속하기' : '산책 전 질문 보기';
   get('skip').textContent = entered ? '취소하고 돌아가기' : '선택 없이 둘러보기';

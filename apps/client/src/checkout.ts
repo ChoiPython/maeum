@@ -50,6 +50,14 @@ function describeChanges(rows: ReturnType<typeof compareWalkSurvey>['rows']) {
   return phrases.length ? phrases.join('고, ') + '어요.' : '';
 }
 
+function reflectionView(heading: string, answers: ReturnType<typeof compareWalkSurvey>['afterOnly']) {
+  if (!answers.length) return '';
+  const entries = answers.map(({ question, value }) => `<div>
+      <dt>${question.prompt}</dt><dd>${value} · ${surveyScale[value - 1].label}</dd>
+    </div>`).join('');
+  return `<section class="checkout-reflection"><h3>${heading}</h3><dl>${entries}</dl></section>`;
+}
+
 function resultView(session: SessionState, systemViewed: boolean, receivedSupport: boolean) {
   const result = compareWalkSurvey(session.surveyEmotionId, session.before, session.after);
   const observation = describeChanges(result.rows);
@@ -62,12 +70,12 @@ function resultView(session: SessionState, systemViewed: boolean, receivedSuppor
     return `<tr data-change="${change}"><th scope="row">${question.label}</th>
       <td>${score(before)}</td><td>${score(after)}</td><td>${movement}</td></tr>`;
   }).join('');
-  const comparison = rows ? `<table id="checkout-comparison" aria-label="항목별 산책 전후의 응답">
+  const comparison = rows ? `<table id="checkout-comparison" aria-label="산책 전후에 공통으로 살핀 마음 상태">
     <thead><tr><th scope="col">항목</th><th scope="col">산책 전</th><th scope="col">산책 후</th><th scope="col">응답 변화</th></tr></thead>
     <tbody>${rows}</tbody>
     </table>
     <p class="checkout-scale-key">1 · ${surveyScale[0].label}　/　5 · ${surveyScale[surveyScale.length - 1].label}</p>` :
-    `<p id="checkout-comparison" class="checkout-empty">산책 전후 응답 없음</p>`;
+    `<p id="checkout-comparison" class="checkout-empty">전후로 살피는 마음 상태 항목을 건너뛰었어요.</p>`;
   const activities = stops.map(zone => `<div data-zone="${zone}"><dt>${zoneLabel(zone)}</dt>
     <dd>${activityLabel(zone, session, systemViewed, receivedSupport)}</dd></div>`).join('');
   return `<header class="checkout-result-heading">
@@ -84,10 +92,12 @@ function resultView(session: SessionState, systemViewed: boolean, receivedSuppor
       <p>${encouragement}</p>
     </aside>
     <section class="checkout-comparison">
-      <div class="checkout-section-heading"><h3>산책 전후의 마음</h3>
-        <button type="button" class="checkout-link" id="checkout-review">응답 다시 보기</button></div>
+      <div class="checkout-section-heading"><h3>산책 전후의 마음 상태</h3>
+        <button type="button" class="checkout-link" id="checkout-review">마무리 응답 수정</button></div>
       ${comparison}
     </section>
+    ${reflectionView('출발할 때 남긴 답', result.beforeOnly)}
+    ${reflectionView('산책을 돌아보며 남긴 답', result.afterOnly)}
     <section class="checkout-trail"><h3>이번 산책의 발자취</h3><dl>${activities}</dl></section>
     <footer class="checkout-actions">
       <button type="button" class="checkout-secondary" id="checkout-restart">새 산책 시작</button>
@@ -164,12 +174,12 @@ export class WalkCheckout {
     if (!this.session) return;
     const { surveyEmotionId, after } = this.session;
     const emotion = emotions.find(item => item.id === surveyEmotionId);
-    const intro = emotion ? `산책을 시작할 때 ‘${emotion.label}’를 골랐어요. 지금은 어떤가요?` : '산책을 마친 지금, 마음이 어떤가요?';
+    const intro = emotion ? `출발할 때 고른 마음은 ‘${emotion.label}’였어요. ` : '';
     this.dialog.dataset.step = 'ratings';
     this.dialog.innerHTML = `<h2 id="checkout-title" tabindex="-1">산책을 마치며</h2>
-      <p class="checkout-intro">${intro} 답하고 싶은 항목만 골라도 괜찮아요.</p>
+      <p class="checkout-intro">${intro}지금의 마음과 산책 중 기억에 남은 순간을 떠올려 보세요. 답하고 싶은 항목만 골라도 돼요.</p>
       <form id="checkout-form">
-        ${surveyFields(surveyQuestions(surveyEmotionId), after, 'after')}
+        ${surveyFields(surveyQuestions(surveyEmotionId, 'after'), after, 'after')}
         <div class="checkout-actions checkout-survey-actions">
           <button class="checkout-secondary" type="button" id="checkout-return">산책으로 돌아가기</button>
           <button class="checkout-primary" type="submit" id="checkout-show-result">결과 보기</button>

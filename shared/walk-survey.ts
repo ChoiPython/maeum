@@ -4,7 +4,7 @@ export interface SurveyQuestion {
   id: string;
   label: string;
   prompt: string;
-  betterWhen: 'higher' | 'lower';
+  betterWhen?: 'higher' | 'lower';
 }
 
 export const surveyScale: readonly { value: Rating; label: string }[] = [
@@ -15,53 +15,122 @@ export const surveyScale: readonly { value: Rating; label: string }[] = [
   { value: 5, label: '매우 그래요' },
 ];
 
-const questions: Record<EmotionId | 'general', readonly SurveyQuestion[]> = {
-  anxiety: [
-    { id: 'body-tension', label: '몸의 긴장', prompt: '지금 어깨나 턱에 힘이 들어가 있나요?', betterWhen: 'lower' },
-    { id: 'future-worry', label: '앞일에 대한 걱정', prompt: '아직 일어나지 않은 일이 자꾸 걱정되나요?', betterWhen: 'lower' },
-    { id: 'easy-breath', label: '호흡의 편안함', prompt: '지금 숨을 편안하게 내쉴 수 있나요?', betterWhen: 'higher' },
-    { id: 'present-focus', label: '집중할 여유', prompt: '지금 눈앞에 있는 것에 잠시 집중할 수 있나요?', betterWhen: 'higher' },
-    { id: 'urgency', label: '조급한 마음', prompt: '무언가를 서둘러야 할 것 같은가요?', betterWhen: 'lower' },
-  ],
-  overloaded: [
-    { id: 'busy-thoughts', label: '생각의 복잡함', prompt: '여러 생각이 한꺼번에 떠올라 머릿속이 복잡한가요?', betterWhen: 'lower' },
-    { id: 'task-pressure', label: '할 일의 부담', prompt: '해야 할 일들이 버겁게 느껴지나요?', betterWhen: 'lower' },
-    { id: 'next-step', label: '할 일의 선명함', prompt: '지금 먼저 해볼 일 한 가지가 떠오르나요?', betterWhen: 'higher' },
-    { id: 'setting-aside', label: '생각을 내려놓을 여유', prompt: '마음에 걸리는 일을 잠시 내려놓을 수 있을 것 같나요?', betterWhen: 'higher' },
-    { id: 'noticing', label: '주변을 살필 여유', prompt: '주변의 작은 소리나 풍경을 알아차릴 여유가 있나요?', betterWhen: 'higher' },
-  ],
-  lonely: [
-    { id: 'loneliness', label: '외로운 느낌', prompt: '지금 혼자라는 느낌이 크게 다가오나요?', betterWhen: 'lower' },
-    { id: 'someone-to-talk-to', label: '기댈 사람', prompt: '내 마음을 편하게 나눌 수 있는 사람이 떠오르나요?', betterWhen: 'higher' },
-    { id: 'greeting', label: '말을 걸 때의 부담', prompt: '누군가에게 가볍게 안부를 묻는 일도 부담스럽게 느껴지나요?', betterWhen: 'lower' },
-    { id: 'felt-understood', label: '이해받는 느낌', prompt: '내 마음을 알아주는 사람이 있다고 느끼나요?', betterWhen: 'higher' },
-    { id: 'warm-words', label: '응원을 받아들일 여유', prompt: '누군가의 따뜻한 말을 받아들일 여유가 있나요?', betterWhen: 'higher' },
-  ],
-  tired: [
-    { id: 'heaviness', label: '몸의 무거움', prompt: '지금 몸이 무겁게 느껴지나요?', betterWhen: 'lower' },
-    { id: 'noise-burden', label: '주변 자극의 부담', prompt: '주변의 소리나 움직임이 버겁게 느껴지나요?', betterWhen: 'lower' },
-    { id: 'rest-permission', label: '쉴 수 있는 마음', prompt: '잠시 쉬어도 된다고 스스로에게 말할 수 있나요?', betterWhen: 'higher' },
-    { id: 'energy', label: '남아 있는 기운', prompt: '작은 일 하나를 할 기운이 있나요?', betterWhen: 'higher' },
-    { id: 'own-needs', label: '나를 살필 여유', prompt: '지금 내 몸에 무엇이 필요한지 살필 여유가 있나요?', betterWhen: 'higher' },
-  ],
-  calm: [
-    { id: 'ease', label: '느긋한 마음', prompt: '지금 마음이 느긋한가요?', betterWhen: 'higher' },
-    { id: 'curiosity', label: '풍경을 즐길 여유', prompt: '주변에서 마음에 드는 것을 찾아볼 여유가 있나요?', betterWhen: 'higher' },
-    { id: 'next-task', label: '다음 일에 대한 걱정', prompt: '다음에 할 일이 자꾸 신경 쓰이나요?', betterWhen: 'lower' },
-    { id: 'own-pace', label: '내 속도의 편안함', prompt: '지금 내 속도가 편안하게 느껴지나요?', betterWhen: 'higher' },
-    { id: 'enjoyment', label: '지금 느끼는 즐거움', prompt: '지금 이 순간이 즐겁게 느껴지나요?', betterWhen: 'higher' },
-  ],
-  general: [
-    { id: 'comfort', label: '편안함', prompt: '지금 마음이 편안한가요?', betterWhen: 'higher' },
-    { id: 'tension', label: '몸의 긴장', prompt: '지금 몸에 힘이 들어가 있나요?', betterWhen: 'lower' },
-    { id: 'tangled', label: '생각의 복잡함', prompt: '지금 여러 생각이 복잡하게 얽혀 있나요?', betterWhen: 'lower' },
-    { id: 'room-to-pause', label: '쉬어갈 여유', prompt: '지금 잠시 쉬어갈 여유가 있나요?', betterWhen: 'higher' },
-    { id: 'what-i-want', label: '마음의 선명함', prompt: '지금 내가 무엇을 원하는지 떠올릴 수 있나요?', betterWhen: 'higher' },
-  ],
+type SurveyPhase = 'before' | 'after';
+
+interface StateQuestion extends SurveyQuestion {
+  betterWhen: 'higher' | 'lower';
+  afterPrompt: string;
+}
+
+interface SurveyTrack {
+  states: readonly StateQuestion[];
+  before: readonly SurveyQuestion[];
+  after: readonly SurveyQuestion[];
+}
+
+const tracks: Record<EmotionId | 'general', SurveyTrack> = {
+  anxiety: {
+    states: [
+      { id: 'body-tension', label: '몸의 긴장', prompt: '지금 어깨나 턱에 힘이 들어가 있나요?', afterPrompt: '걸음을 마친 지금, 어깨나 턱이 긴장되어 있나요?', betterWhen: 'lower' },
+      { id: 'easy-breath', label: '호흡의 편안함', prompt: '지금 숨을 편안하게 내쉴 수 있나요?', afterPrompt: '지금 숨을 내쉬는 느낌이 편안한가요?', betterWhen: 'higher' },
+    ],
+    before: [
+      { id: 'anxiety-worry', label: '자꾸 떠오르는 걱정', prompt: '아직 일어나지 않은 일이 자꾸 떠오르나요?' },
+      { id: 'anxiety-quiet', label: '조용한 곳에서 쉴 마음', prompt: '오늘은 조용한 곳에 잠시 머물고 싶은가요?' },
+      { id: 'anxiety-slow', label: '서두르지 않고 싶은 마음', prompt: '이번 산책에서는 서두르지 않고 내 속도로 걷고 싶은가요?' },
+    ],
+    after: [
+      { id: 'anxiety-distraction', label: '걱정에서 눈을 돌린 순간', prompt: '산책하는 동안 걱정에서 잠시 눈을 돌린 순간이 있었나요?' },
+      { id: 'anxiety-senses', label: '그 자리에 머물게 한 감각', prompt: '한동안 바라보거나 귀 기울이고 싶은 것이 있었나요?' },
+      { id: 'anxiety-takeaway', label: '다시 해보고 싶은 행동', prompt: '다음에 마음이 조급할 때 다시 해보고 싶은 행동을 찾았나요?' },
+    ],
+  },
+  overloaded: {
+    states: [
+      { id: 'busy-thoughts', label: '생각의 복잡함', prompt: '여러 생각이 한꺼번에 떠올라 머릿속이 복잡한가요?', afterPrompt: '산책을 마친 지금, 여러 생각이 한꺼번에 얽혀 있나요?', betterWhen: 'lower' },
+      { id: 'next-step', label: '할 일의 선명함', prompt: '지금 먼저 해볼 일 한 가지가 떠오르나요?', afterPrompt: '지금은 어떤 일부터 할지 한 가지를 짚을 수 있나요?', betterWhen: 'higher' },
+    ],
+    before: [
+      { id: 'overloaded-unfinished', label: '미처 끝내지 못한 일', prompt: '하던 일을 멈추면 아직 못 끝낸 일들이 마음에 걸리나요?' },
+      { id: 'overloaded-one-thing', label: '한 가지에 집중하고 싶은 마음', prompt: '산책에서는 한 번에 한 가지에만 집중하고 싶은가요?' },
+      { id: 'overloaded-set-aside', label: '잠시 미루고 싶은 결정', prompt: '산책하는 동안 잠시 미뤄 두고 싶은 결정이 있나요?' },
+    ],
+    after: [
+      { id: 'overloaded-break', label: '할 일을 잊은 틈', prompt: '걷다가 해야 할 일을 잠깐 잊은 때가 있었나요?' },
+      { id: 'overloaded-attention', label: '한 장면에 머문 시간', prompt: '산책 중 한 장면에만 주의를 기울인 순간이 있었나요?' },
+      { id: 'overloaded-later', label: '나중으로 미뤄도 될 일', prompt: '돌아가서도 조금 더 미뤄 둬도 되겠다고 느낀 일이 있나요?' },
+    ],
+  },
+  lonely: {
+    states: [
+      { id: 'loneliness', label: '외로운 느낌', prompt: '지금 혼자라는 느낌이 크게 다가오나요?', afterPrompt: '걸음을 마친 지금, 혼자라는 느낌이 강한가요?', betterWhen: 'lower' },
+      { id: 'warm-words', label: '응원을 받아들일 여유', prompt: '지금 누군가의 따뜻한 말을 받아들일 여유가 있나요?', afterPrompt: '지금은 다정한 말 한마디를 마음에 담을 여유가 있나요?', betterWhen: 'higher' },
+    ],
+    before: [
+      { id: 'lonely-company', label: '원하는 동행', prompt: '오늘은 말없이 곁에 있어 줄 사람이 생각나나요?' },
+      { id: 'lonely-hear', label: '듣고 싶은 한마디', prompt: '지금 누군가에게 듣고 싶은 말이 있나요?' },
+      { id: 'lonely-hello', label: '먼저 안부를 건네고 싶은 마음', prompt: '누군가와 마주친다면 짧게 안부를 건네고 싶은가요?' },
+    ],
+    after: [
+      { id: 'lonely-warmth', label: '산책에서 느낀 온기', prompt: '정원에 머무는 동안 따뜻하게 느껴진 순간이 있었나요?' },
+      { id: 'lonely-share', label: '함께 보고 싶은 장면', prompt: '다른 사람에게도 보여 주고 싶은 장면이 있었나요?' },
+      { id: 'lonely-message', label: '나에게 건네고 싶은 말', prompt: '산책을 돌아보니 나 자신에게 건네고 싶은 말이 떠오르나요?' },
+    ],
+  },
+  tired: {
+    states: [
+      { id: 'heaviness', label: '몸의 무거움', prompt: '지금 몸이 무겁게 느껴지나요?', afterPrompt: '걸음을 마친 지금, 몸에 무거운 느낌이 있나요?', betterWhen: 'lower' },
+      { id: 'energy', label: '남아 있는 기운', prompt: '지금 작은 일 하나를 할 기운이 있나요?', afterPrompt: '걸음을 마친 지금, 작은 일 하나를 해볼 기운이 있나요?', betterWhen: 'higher' },
+    ],
+    before: [
+      { id: 'tired-sensory', label: '주변 자극의 부담', prompt: '오늘은 작은 소리나 움직임에도 쉽게 지치나요?' },
+      { id: 'tired-permission', label: '쉬는 데 따르는 부담', prompt: '쉬는 동안에도 뭔가 해야 할 것 같은가요?' },
+      { id: 'tired-stillness', label: '가만히 쉬고 싶은 마음', prompt: '산책 중 마음에 드는 곳에서 가만히 쉬고 싶은가요?' },
+    ],
+    after: [
+      { id: 'tired-rested', label: '쉴 수 있었던 순간', prompt: '정원에서 아무것도 하지 않고 쉬어 간 순간이 있었나요?' },
+      { id: 'tired-pace', label: '편안했던 산책 속도', prompt: '오늘 몸에 맞는 속도로 산책할 수 있었나요?' },
+      { id: 'tired-care', label: '이어서 하고 싶은 휴식', prompt: '산책을 마치고 내 몸을 위해 해주고 싶은 일이 떠오르나요?' },
+    ],
+  },
+  calm: {
+    states: [
+      { id: 'ease', label: '느긋한 마음', prompt: '지금 마음이 느긋한가요?', afterPrompt: '산책을 마친 지금, 마음에 느긋함이 있나요?', betterWhen: 'higher' },
+      { id: 'next-task', label: '다음 일에 대한 걱정', prompt: '다음에 할 일이 지금 자꾸 신경 쓰이나요?', afterPrompt: '지금은 다음 할 일에 자꾸 마음이 쓰이나요?', betterWhen: 'lower' },
+    ],
+    before: [
+      { id: 'calm-scenery', label: '눈여겨보고 싶은 풍경', prompt: '천천히 걸으며 작은 풍경을 눈여겨보고 싶은가요?' },
+      { id: 'calm-wander', label: '발길이 가는 대로 걷고 싶은 마음', prompt: '오늘은 목적지를 정하지 않고 발길이 가는 대로 걷고 싶은가요?' },
+      { id: 'calm-savor', label: '간직하고 싶은 기분', prompt: '산책하며 조금 더 누리고 싶은 기분이 있나요?' },
+    ],
+    after: [
+      { id: 'calm-detail', label: '새롭게 눈에 들어온 것', prompt: '산책하다 평소라면 지나쳤을 만한 것을 발견했나요?' },
+      { id: 'calm-linger', label: '더 머물고 싶던 자리', prompt: '정원에 조금 더 머물고 싶었던 자리가 있었나요?' },
+      { id: 'calm-memory', label: '일상에 가져갈 장면', prompt: '일상으로 돌아가서도 기억하고 싶은 장면이 있나요?' },
+    ],
+  },
+  general: {
+    states: [
+      { id: 'comfort', label: '편안함', prompt: '지금 마음이 편안한가요?', afterPrompt: '걸음을 마친 지금, 마음이 편안하게 느껴지나요?', betterWhen: 'higher' },
+      { id: 'tension', label: '몸의 긴장', prompt: '지금 몸에 힘이 들어가 있나요?', afterPrompt: '산책을 마치고 몸을 살펴보면 힘이 들어가 있나요?', betterWhen: 'lower' },
+    ],
+    before: [
+      { id: 'general-pause', label: '잠시 멈추고 싶은 마음', prompt: '하던 일을 잠깐 멈추고 싶은가요?' },
+      { id: 'general-explore', label: '둘러보고 싶은 마음', prompt: '오늘 정원에서 낯선 풍경을 만나 보고 싶은가요?' },
+      { id: 'general-intention', label: '산책에서 바라는 것', prompt: '이번 산책에서 나에게 주고 싶은 시간이 떠오르나요?' },
+    ],
+    after: [
+      { id: 'general-attention', label: '눈길이 머문 풍경', prompt: '산책 중 유난히 눈길이 머문 풍경이 있었나요?' },
+      { id: 'general-own-pace', label: '나에게 맞았던 속도', prompt: '이번 산책에서 원하는 만큼 걷거나 멈출 수 있었나요?' },
+      { id: 'general-takeaway', label: '다시 해보고 싶은 일', prompt: '오늘의 산책에서 일상에서도 다시 해보고 싶은 일이 있었나요?' },
+    ],
+  },
 };
 
-export function surveyQuestions(emotionId: EmotionId | null): readonly SurveyQuestion[] {
-  return questions[emotionId ?? 'general'];
+export function surveyQuestions(emotionId: EmotionId | null, phase: SurveyPhase = 'before'): readonly SurveyQuestion[] {
+  const track = tracks[emotionId ?? 'general'];
+  const states = track.states.map(question => phase === 'before' ? question : { ...question, prompt: question.afterPrompt });
+  return phase === 'before' ? [...states, ...track.before] : [...track.after, ...states];
 }
 
 type Change = 'improved' | 'harder' | 'unchanged' | 'unpaired';
@@ -71,7 +140,7 @@ function validRating(value: Rating | null | undefined): Rating | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
 }
 
-function itemChange(question: SurveyQuestion, before: Rating | null, after: Rating | null): Change {
+function itemChange(question: StateQuestion, before: Rating | null, after: Rating | null): Change {
   if (before === null || after === null) return 'unpaired';
   if (after === before) return 'unchanged';
   const improved = question.betterWhen === 'higher' ? after > before : after < before;
@@ -85,8 +154,18 @@ const headlines = {
   unchanged: '두 번 답한 항목은 그대로예요',
 };
 
+function answeredQuestions(questions: readonly SurveyQuestion[], answers: SurveyAnswers) {
+  return questions.flatMap(question => {
+    const value = validRating(answers[question.id]);
+    return value === null ? [] : [{ question, value }];
+  });
+}
+
 export function compareWalkSurvey(emotionId: EmotionId | null, before: SurveyAnswers, after: SurveyAnswers) {
-  const rows = surveyQuestions(emotionId).map(question => {
+  const track = tracks[emotionId ?? 'general'];
+  const beforeOnly = answeredQuestions(track.before, before);
+  const afterOnly = answeredQuestions(track.after, after);
+  const rows = track.states.map(question => {
     const start = validRating(before[question.id]);
     const end = validRating(after[question.id]);
     return { question, before: start, after: end, change: itemChange(question, start, end) };
@@ -104,11 +183,11 @@ export function compareWalkSurvey(emotionId: EmotionId | null, before: SurveyAns
   let headline: string;
   let summary: string;
   if (outcome === 'unpaired') {
-    const hasBefore = rows.some(row => row.before !== null);
-    const hasAfter = rows.some(row => row.after !== null);
+    const hasBefore = beforeOnly.length > 0 || rows.some(row => row.before !== null);
+    const hasAfter = afterOnly.length > 0 || rows.some(row => row.after !== null);
     if (hasBefore && hasAfter) {
       headline = '산책 전후의 마음을 남겼어요';
-      summary = '출발할 때와 마칠 때 서로 다른 질문에 답해서 변화를 비교할 항목은 없어요.';
+      summary = '양쪽에 답을 남겼어요. 같은 마음 상태에 두 번 답한 항목이 없어 이번에는 응답만 모았어요.';
     } else if (hasBefore) {
       headline = '출발할 때의 마음을 남겼어요';
       summary = '마무리 질문을 건너뛰어서 출발할 때 고른 답만 보여드려요.';
@@ -125,9 +204,9 @@ export function compareWalkSurvey(emotionId: EmotionId | null, before: SurveyAns
     if (improvedCount) changes.push(`편해진 항목 ${improvedCount}개`);
     if (harderCount) changes.push(`더 버거워진 항목 ${harderCount}개`);
     if (unchangedCount) changes.push(`그대로인 항목 ${unchangedCount}개`);
-    summary = `전체 ${rows.length}개 중 두 번 답한 ${pairedCount}개를 비교했어요. ${changes.join(' · ')}`;
+    summary = `출발할 때와 마칠 때 모두 답한 마음 상태 ${pairedCount}개를 비교했어요. ${changes.join(' · ')}`;
   }
-  return { outcome, headline, summary, pairedCount, improvedCount, harderCount, unchangedCount, rows };
+  return { outcome, headline, summary, pairedCount, improvedCount, harderCount, unchangedCount, rows, beforeOnly, afterOnly };
 }
 
 type EncouragementBank = { general: readonly string[]; personal: Record<EmotionId, string> };
