@@ -12,6 +12,10 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .brand { display: flex; gap: 12px; align-items: center; color: #2c493a; font-weight: 750; font-size: 21px; text-decoration: none; }
 .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; background: #325643; color: #ebedcf; border-radius: 14px; font-size: 27px; }
 .brand small { display: block; font-size: 9px; letter-spacing: 2.2px; font-weight: 500; margin-top: 5px; }
+#finish-walk { border: 1px solid #40634c; border-radius: 24px; padding: 9px 16px; background: #365b46; color: #fff9e9; font-size: 13px; }
+#finish-walk:hover { background: #274735; }
+.forest-exits { display: flex; gap: 10px; }
+.map-zone[aria-pressed='true'] { box-shadow: 0 0 0 3px #f8f8ee, 0 0 0 5px #59784e; }
 .top-actions { display: flex; gap: 24px; align-items: center; }
 .connection { background: #fafaf0d9; border: 1px solid #506d3426; padding: 9px 15px; border-radius: 30px; font-size: 12px; }
 .connection::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #a4aa94; border-radius: 50%; margin-right: 8px; }
@@ -117,5 +121,6 @@ dialog.forest-dialog::backdrop { background: transparent; backdrop-filter: none;
   .location-card h1 { font-size: 20px; } .side-panel { top: auto; bottom: 80px; width: 195px; }
   .map-section, .quiet-note { display: none; } .recommendation { padding: 15px; }
   .control-guide { max-width: calc(100vw - 36px); }
+  .top-actions { gap: 7px; } #finish-walk { padding: 8px 10px; font-size: 12px; }
   .brand small { display: none; } .brand-mark { width: 30px; height: 30px; font-size: 21px; }
 }

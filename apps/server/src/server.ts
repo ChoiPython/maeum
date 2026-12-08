@@ -34,6 +34,17 @@ export function createGardenServer(options: { maxPlayers?: number; allowedOrigin
       const error = room.move(socket.id, payload);
       if (error) socket.emit('garden:error', { code: error });
     });
+    socket.on('support:send', (payload, acknowledge) => {
+      if (typeof acknowledge !== 'function') return;
+      const now = Date.now();
+      const { ack, recipients } = room.support(socket.id, payload, now);
+      if (recipients.length) {
+        io.to(recipients).emit('support:receive', {
+          messageId: payload.messageId, requestId: payload.requestId, fromPlayerId: socket.id, serverTimeMs: now,
+        });
+      }
+      acknowledge(ack);
+    });
     socket.on('disconnect', () => { room.leave(socket.id); broadcast(); });
   });
   const interval = setInterval(broadcast, settings.network.snapshotIntervalMs);

@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { settings } from '../../../shared/runtime.js';
-import type { AvatarMove, ClientToServerEvents, ConnectionStatus, GardenSnapshot, ServerToClientEvents } from '../../../shared/contracts.js';
+import type { AvatarMove, ClientToServerEvents, ConnectionStatus, GardenSnapshot, ServerToClientEvents, SupportRequest, SupportReceived, SupportAck } from '../../../shared/contracts.js';
 
 export class GardenConnection {
   private socket: Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -13,6 +13,7 @@ export class GardenConnection {
     onStatus: (status: ConnectionStatus, count: number) => void,
     onSnapshot: (snapshot: GardenSnapshot, selfId: string) => void,
     onResetPosition: () => void,
+    onSupport?: (message: SupportReceived) => void,
   ) {
     this.socket = io(import.meta.env.VITE_SOCKET_URL || undefined, {
       autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 5000,
@@ -34,6 +35,9 @@ export class GardenConnection {
         onSnapshot(result.snapshot, result.playerId);
         onStatus('online', result.snapshot.players.length);
       } catch { if (!this.disposed) onStatus('offline', 0); }
+    });
+    this.socket.on('support:receive', (message) => {
+      if (this.joined && !this.disposed) onSupport?.(message);
     });
     this.socket.on('garden:snapshot', (snapshot) => {
       if (!this.joined || !this.socket.id) return;
@@ -57,6 +61,10 @@ export class GardenConnection {
     this.sentAt = now;
     this.lastPosition = key;
     this.socket.volatile.emit('avatar:move', { ...position, seq: this.seq++ });
+  }
+  async sendSupport(request: SupportRequest): Promise<SupportAck> {
+    if (!this.joined || !this.socket.connected || this.disposed) return { ok: false, code: 'NOT_JOINED' };
+    return this.socket.volatile.timeout(settings.network.supportAckTimeoutMs).emitWithAck('support:send', request);
   }
   dispose() {
     this.disposed = true;

@@ -1,0 +1,20 @@
+.plaza-dialog { width: min(435px, calc(100vw - 28px)); max-height: min(82dvh, 730px); padding: 25px; background: #faf7e9; color: #304e3c; }
+.plaza-heading, .plaza-dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.plaza-heading h2 { margin: 0; font-size: 23px; letter-spacing: -.05em; }
+.plaza-heading button, .plaza-dialog footer button { border: 0; background: none; padding: 7px 1px; color: #4c644c; font-size: 12px; }
+.plaza-dialog p { color: #526650; font-size: 13px; line-height: 1.65; margin: 10px 0 14px; }
+.plaza-messages { display: grid; gap: 6px; border: 0; padding: 0; margin: 0 0 14px; }
+.plaza-messages legend { font-size: 12px; padding: 0 0 7px; }
+.plaza-messages label { display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 9px; background: #fffdf5; border: 1px solid #d7dcca; cursor: pointer; font-size: 13px; }
+.plaza-messages label:has(input:checked) { background: #e2ead8; border-color: #76926f; }
+.plaza-messages input { margin: 0; accent-color: #396347; }
+.plaza-actions .primary { display: block; text-align: center; padding: 12px; }
+#plaza-retry { border: 1px solid #819375; background: #eef1e1; color: #355943; padding: 10px; border-radius: 8px; }
+#plaza-feedback:empty { display: none; }
+.plaza-dialog footer { margin-top: 12px; border-top: 1px solid #d8dfcd; }
+#plaza-toast { position: fixed; right: 20px; bottom: 20px; width: min(300px,calc(100vw - 40px)); z-index: 5; pointer-events: none; }
+#plaza-cards { display: grid; gap: 6px; max-height: 34dvh; overflow-y: auto; }
+#plaza-cards:not(:empty) { padding: 7px 2px; }
+[data-support-card] { padding: 12px 15px; background: #fbf6de; border: 1px solid #daca9d; border-radius: 11px; color: #3e5540; box-shadow: 0 3px 12px #36452e16; }
+[data-support-card] strong { display: block; font-size: 11px; color: #785c35; }
+[data-support-card] p { font-size: 14px; color: #3e5540; margin: 4px 0 0; }

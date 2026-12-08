@@ -4,6 +4,9 @@ import type { EmotionId, Rating, SessionState, ZoneId } from '../../../shared/co
 import { ForestBreathing } from './forest-breathing.js';
 import { GardenView } from './garden.js';
 import { GardenConnection } from './network.js';
+import { LakeUI } from './lake-ui.js';
+import { PlazaUI, plazaMarkup } from './plaza-ui.js';
+import { WalkCheckout } from './checkout.js';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#garden')!;
@@ -22,11 +25,13 @@ const scoreOptions = '<option value="">응답 안 함</option>' + [1, 2, 3, 4, 5
 app.innerHTML = `
   <header class="topbar">
     <a class="brand" href="#" aria-label="마음정원 처음으로"><span class="brand-mark">✦</span><span>마음정원<small>MIND GARDEN</small></span></a>
-    <div class="top-actions"><span class="connection" id="connection" role="status">혼자 둘러보는 정원</span><button class="text-button" id="reset">새로 시작</button></div>
+    <div class="top-actions"><span class="connection" id="connection" role="status">혼자 둘러보는 정원</span><button id="finish-walk" type="button" aria-haspopup="dialog" hidden>산책 마치기</button><button class="text-button" id="reset">새로 시작</button></div>
   </header>
   <main class="garden-ui" hidden id="hud">
     <section class="location-card"><span class="eyebrow">지금 머무는 곳</span><h1 id="zone-name">시작의 정원</h1><p id="zone-description">마음이 가는 길을 천천히 걸어보세요.</p>
-      <button class="forest-invite" id="forest-enter" aria-haspopup="dialog" hidden>햇살꽃 피우기 · 60초</button></section>
+      <button class="forest-invite" id="forest-enter" aria-haspopup="dialog" hidden>햇살꽃 피우기 · 60초</button>
+      <button class="forest-invite" type="button" id="lake-enter" aria-haspopup="dialog" hidden>나뭇잎 띄우기</button>
+      <button class="forest-invite" type="button" id="plaza-enter" aria-haspopup="dialog" hidden>광장 응원</button></section>
     <aside id="garden-panel" class="side-panel" aria-label="정원 안내">
       <section class="recommendation"><span class="eyebrow" id="recommendation-label">오늘의 작은 산책</span><h2 id="recommendation-title">마음이 가는 곳으로</h2><p id="recommendation-text">세 공간을 자유롭게 둘러보세요.</p><button class="text-button" id="change-emotion">감정 다시 선택</button></section>
       <section class="map-section"><div class="section-title"><h2>정원 지도</h2><span>길을 골라보세요</span></div>
@@ -39,7 +44,6 @@ app.innerHTML = `
         </div>
         <p id="destination" class="map-caption" aria-live="polite">산책길을 따라 자유롭게 이동해보세요.</p>
       </section>
-      <p class="quiet-note">호흡의 숲에 가면 햇살꽃을 피울 수 있어요.</p>
     </aside>
     <footer class="control-guide" aria-label="산책 조작">
       <span><kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기</span>
@@ -66,12 +70,13 @@ app.innerHTML = `
     <button class="primary" type="submit">나의 산책 시작하기 <span>↗</span></button><button class="skip" type="button" id="skip">선택 없이 둘러보기</button></form>
   </dialog>
   <dialog id="forest-dialog" class="forest-dialog" aria-labelledby="forest-title">
-    <div class="forest-heading"><h2 id="forest-title">햇살꽃 피우기</h2><button type="button" id="forest-leave">산책으로 <span aria-hidden="true">↗</span></button></div>
+    <div class="forest-heading"><h2 id="forest-title">햇살꽃 피우기</h2><div class="forest-exits"><button type="button" id="forest-leave">산책으로</button><button type="button" id="forest-finish">산책 마치기</button></div></div>
     <div class="forest-cue"><span class="breath-seed" aria-hidden="true"></span><strong id="forest-cue" role="status"></strong><time id="forest-time"></time></div>
     <progress id="forest-progress" aria-label="햇살꽃 호흡 진행" max="60" value="0"></progress>
     <p id="forest-hint" aria-live="polite">빛이 오가는 동안 편한 속도로 숨을 쉬어보세요.</p>
     <div class="forest-actions"><button type="button" id="forest-offer">햇살 건네기</button><button type="button" id="forest-play">잠시 멈춤</button><button type="button" id="forest-restart">처음부터</button><button type="button" id="forest-skip">건너뛰기</button></div>
   </dialog>
+  ${plazaMarkup}
   <div class="notice" id="notice" role="status" hidden></div>`;
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -81,8 +86,8 @@ const showNotice = (message: string) => { get('notice').textContent = message; g
 const descriptions: Record<ZoneId, string> = {
   entry: '마음이 가는 길을 천천히 걸어보세요.', path: '조금 천천히, 나의 속도로 걸어요.',
   forest: '숲 한가운데 작은 꽃봉오리가 빛나고 있어요.',
-  lake: '잔잔한 물결을 바라보며 잠시 쉬어가세요.',
-  plaza: '같은 정원을 걷는 다른 방문자를 만날 수 있어요.',
+  lake: '나뭇잎 한 장에 마음을 담아 물 위에 놓아보세요.',
+  plaza: '이곳에 머무는 방문자에게 응원 한마디를 건네보세요.',
 };
 const forestDialog = get<HTMLDialogElement>('forest-dialog');
 const forestEntry = get<HTMLButtonElement>('forest-enter');
@@ -90,6 +95,22 @@ const durationSec = settings.activities.breathingDurationMs / 1000;
 get<HTMLProgressElement>('forest-progress').max = durationSec;
 let lastZone: ZoneId | null = null;
 let lastForestFrame = '';
+const lakeUI = new LakeUI(() => session, () => view, openCheckout);
+const plaza = new PlazaUI(() => connection, enabled => view.navigation.setEnabled(enabled),
+  status => { session.support.status = status; }, openCheckout);
+const checkout = new WalkCheckout({
+  onReturn: () => view.navigation.setEnabled(true),
+  onFinish: () => resetWalk(false),
+  onRestart: () => resetWalk(true),
+});
+function openCheckout() {
+  if (!entered || checkout.isOpen) return;
+  if (forestDialog.open) leaveForest();
+  view.navigation.setEnabled(false);
+  checkout.open(session, plaza.systemViewed, plaza.receivedSupport);
+}
+get('finish-walk').addEventListener('click', openCheckout);
+get('forest-finish').addEventListener('click', openCheckout);
 
 function updateForestPanel() {
   const status = breathing.status;
@@ -157,6 +178,8 @@ try {
     get('map-player').style.top = `${(position.z + 25) * 2}%`;
     get('map-player').style.rotate = `${Math.PI - position.yaw}rad`;
     if (zone !== lastZone) {
+      lakeUI.setZone(zone);
+      plaza.setZone(zone);
       forestEntry.hidden = zone !== 'forest';
       lastZone = zone; get('zone-name').textContent = zoneLabel(zone); get('zone-description').textContent = descriptions[zone];
       if (['forest', 'lake', 'plaza'].includes(zone) && !session.visitedZones.includes(zone as 'forest' | 'lake' | 'plaza')) session.visitedZones.push(zone as 'forest' | 'lake' | 'plaza');
@@ -175,6 +198,7 @@ function updateRecommendation() {
   get('recommendation-label').textContent = result ? result.label : '오늘의 작은 산책';
   get('recommendation-title').textContent = result?.recommendedZone ? zoneLabel(result.recommendedZone) : '마음이 가는 곳으로';
   get('recommendation-text').textContent = result?.guidance ?? '세 공간을 자유롭게 둘러보세요.';
+  showDirections(result?.recommendedZone ?? null);
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-destination]')) {
     button.classList.toggle('recommended', button.dataset.destination === result?.recommendedZone);
   }
@@ -183,13 +207,17 @@ function enterGarden() {
   if (!view) { showNotice('3D 정원을 표시하지 못했어요. 그래픽 가속과 WebGL 지원을 확인해주세요.'); return; }
   if (checkin.open) checkin.close();
   if (welcome.open) welcome.close();
-  get('hud').hidden = false; updateRecommendation();
+  get('hud').hidden = false; get('finish-walk').hidden = false; updateRecommendation();
   if (!entered) {
     entered = true;
     connection = new GardenConnection((status, count) => {
+      plaza.setConnection(status);
       get('connection').dataset.status = status;
       get('connection').textContent = status === 'online' ? `함께 걷는 ${count}명` : status === 'connecting' ? '정원 연결 중' : status === 'full' ? '정원이 가득 찼어요 · 개인 산책' : '연결 끊김 · 개인 산책 가능';
-    }, (snapshot, selfId) => view.snapshot(snapshot, selfId), () => view.navigation.respawn());
+    }, (snapshot, selfId) => {
+      view.snapshot(snapshot, selfId);
+      plaza.snapshot(snapshot, selfId);
+    }, () => view.navigation.respawn(), message => plaza.receive(message));
   }
   view.navigation.setEnabled(true);
 }
@@ -222,18 +250,35 @@ get('checkin-form').addEventListener('submit', (event) => {
 get('skip').addEventListener('click', () => { session.emotionId = null; session.before = { tension: null, comfort: null }; enterGarden(); });
 checkin.addEventListener('cancel', (event) => { event.preventDefault(); get('skip').click(); });
 welcome.addEventListener('cancel', (event) => { event.preventDefault(); enterGarden(); });
-get('reset').addEventListener('click', () => {
+function resetWalk(startAgain: boolean) {
   if (forestDialog.open) leaveForest();
+  lakeUI.reset();
+  plaza.reset();
+  checkout.close();
   breathing.reset(); updateForestPanel();
   connection?.dispose(); connection = null; entered = false; session = initialSession();
   view?.snapshot({ players: [], serverTimeMs: Date.now() }, ''); view?.navigation.setEnabled(false);
-  view?.navigation.reset(); showGardenPanel(true);
+  view?.navigation.reset(); showGardenPanel(true); lastZone = null;
+  get('finish-walk').hidden = true; delete get('connection').dataset.status;
   get('hud').hidden = true; get('connection').textContent = '혼자 둘러보는 정원';
-  welcome.showModal();
-});
-get('app')?.querySelector('.brand')?.addEventListener('click', (event) => { event.preventDefault(); get('reset').click(); });
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-destination]')) {
-  button.addEventListener('click', () => { get('destination').textContent = button.dataset.destination === 'forest' ? '광장에서 왼쪽 위 숲길로 가세요. 숲에 들어가면 햇살꽃 피우기가 열려요.' : `${zoneLabel(button.dataset.destination as ZoneId)} 방향으로 산책해보세요.`; });
+  if (startAgain) openCheckin();
+  else if (!welcome.open) welcome.showModal();
 }
-window.addEventListener('beforeunload', () => { connection?.dispose(); view?.dispose(); });
+get('reset').addEventListener('click', () => resetWalk(false));
+get('app')?.querySelector('.brand')?.addEventListener('click', (event) => { event.preventDefault(); get('reset').click(); });
+const directions = {
+  forest: '지도 왼쪽 위, 광장을 지나 나무가 모인 숲으로 가세요.',
+  lake: '지도 오른쪽 위, 광장의 오른쪽 길을 따라 물가로 가세요.',
+  plaza: '지도 가운데, 입구 앞 두 벤치가 놓인 광장으로 가세요.',
+};
+function showDirections(zone: keyof typeof directions | null) {
+  get('destination').textContent = zone ? directions[zone] : '지도에서 가고 싶은 장소를 선택하세요.';
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-destination]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.destination === zone));
+  }
+}
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-destination]')) {
+  button.addEventListener('click', () => showDirections(button.dataset.destination as keyof typeof directions));
+}
+window.addEventListener('beforeunload', () => { connection?.dispose(); lakeUI.dispose(); view?.dispose(); });
 welcome.showModal();

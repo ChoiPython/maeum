@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BlenderModels, disposeObjectResources, type BlenderAssetId } from './blender-models.js';
+import { LakeScene } from './lake-scene.js';
 import { ForestGlade } from './forest-glade.js';
 import type { ForestBreathing } from './forest-breathing.js';
 import { GardenNavigation } from './navigation.js';
@@ -73,7 +74,8 @@ export class GardenView {
   private signs: THREE.Sprite[] = [];
   private visitors = new THREE.Group();
   private forest = new ForestGlade();
-  private forestFocus = false;
+  readonly lake = new LakeScene();
+  private focus: 'forest' | 'lake' | null = null;
   private modelRoot = new THREE.Group();
   private placements: Placement[] = [];
   private fpsFrames = 0;
@@ -103,9 +105,10 @@ export class GardenView {
     this.modelRoot.name = 'Blender_Garden_Instances';
     this.scene.add(this.modelRoot);
     this.buildGarden();
-    this.scene.add(this.forest.root, this.visitors);
+    this.scene.add(this.forest.root, this.lake.root, this.visitors);
     this.visitors.add(this.player);
     this.forest.resize(this.camera.aspect);
+    this.lake.resize(this.camera.aspect);
     this.navigation = new GardenNavigation(canvas, this.player, this.camera, (firstPerson) => {
       for (const sign of this.signs) {
         const width = firstPerson ? 3 : 7.5;
@@ -126,8 +129,11 @@ export class GardenView {
         model.scale.setScalar(placement.scale);
         model.rotation.y = placement.yaw;
         this.modelRoot.add(model);
+        if (placement.id === 'floating-leaf') model.visible = this.focus !== 'lake';
         if (placement.fallback) placement.fallback.visible = false;
       }
+      const leaf = this.models.create('floating-leaf');
+      if (leaf) this.lake.setLeafModel(leaf);
       const flowers = this.models.create('flower-patch');
       if (flowers) this.forest.addFlowerPatch(flowers);
       this.replaceAvatar(this.player, '#355e4b');
@@ -155,13 +161,6 @@ export class GardenView {
     const forest = new THREE.Mesh(new THREE.CircleGeometry(9, 36), makeMaterial('#a2b78d'));
     forest.rotation.x = -Math.PI / 2; forest.position.set(-14, 0.025, -10); this.scene.add(forest);
     forest.receiveShadow = true;
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(5.6, 48),
-      new THREE.MeshStandardMaterial({ color: '#83b8b4', roughness: 0.35, metalness: 0.08 }));
-    lake.rotation.x = -Math.PI / 2; lake.position.set(14, 0.07, -10); this.scene.add(lake);
-    for (const r of [1.5, 2.9, 4.4]) {
-      const ripple = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 3, 48), makeMaterial('#c4e1d0'));
-      ripple.rotation.x = -Math.PI / 2; ripple.position.set(14, 0.085, -10); this.scene.add(ripple);
-    }
     const plaza = new THREE.Mesh(new THREE.CircleGeometry(4.8, 36), makeMaterial('#d2c1a2'));
     plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.05, 8); this.scene.add(plaza);
     plaza.receiveShadow = true;
@@ -208,14 +207,23 @@ export class GardenView {
       this.signs.push(sign);
     }
   }
-  setForestFocus(focused: boolean) {
-    this.forestFocus = focused;
-    this.visitors.visible = !focused;
-    this.signs.forEach(sign => { sign.visible = !focused; });
+  setForestFocus(focused: boolean) { this.setFocus(focused ? 'forest' : null); }
+  setLakeFocus(focused: boolean) { this.setFocus(focused ? 'lake' : null); }
+  pickLakeLeaf(x: number, y: number) { return this.lake.hitLeaf(x, y, this.canvas.getBoundingClientRect()); }
+
+  private setFocus(zone: 'forest' | 'lake' | null) {
+    this.focus = zone;
+    this.lake.setFocused(zone === 'lake');
+    this.visitors.visible = zone === null;
+    this.signs.forEach(sign => { sign.visible = zone === null; });
+    for (const object of this.modelRoot.children) {
+      if (object.userData.blenderAsset === 'floating-leaf') object.visible = zone !== 'lake';
+    }
   }
   private resize = () => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.forest.resize(this.camera.aspect);
+    this.lake.resize(this.camera.aspect);
     this.camera.updateProjectionMatrix(); this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
   private animate = () => {
@@ -235,9 +243,11 @@ export class GardenView {
       group.visible = this.player.visible || group.position.distanceToSquared(this.player.position) > 0.75 ** 2;
     }
     const center = this.forest.root.position;
-    this.forest.update(this.breathing, delta, Math.hypot(x - center.x, z - center.z), this.forestFocus, !this.player.visible,
+    this.forest.update(this.breathing, delta, Math.hypot(x - center.x, z - center.z), this.focus === 'forest', !this.player.visible,
       this.scene.background as THREE.Color, this.scene.fog as THREE.FogExp2);
-    this.renderer.render(this.scene, this.forestFocus ? this.forest.camera : this.camera);
+    this.lake.update(now, delta);
+    const camera = this.focus === 'forest' ? this.forest.camera : this.focus === 'lake' ? this.lake.camera : this.camera;
+    this.renderer.render(this.scene, camera);
     this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls);
     this.canvas.dataset.triangles = String(this.renderer.info.render.triangles);
     this.fpsFrames += 1;
@@ -296,7 +306,7 @@ export class GardenView {
   }
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.frame);
-    this.navigation.dispose(); this.forest.dispose();
+    this.navigation.dispose(); this.forest.dispose(); this.lake.dispose();
     window.removeEventListener('resize', this.resize);
     disposeObjectResources(this.scene); this.models.dispose(); this.renderer.dispose();
   }

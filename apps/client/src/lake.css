@@ -1,0 +1,29 @@
+body:has(#lake-dialog[open]) :is(.topbar,.garden-ui) { visibility: hidden; }
+#lake-dialog {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: transparent; box-shadow: none; color: #edf5e6; overflow: hidden;
+}
+#lake-dialog::backdrop { background: transparent; backdrop-filter: none; }
+.lake-card {
+  position: absolute; inset: auto 0 max(16px,3vh); margin: 0 auto; width: min(460px,calc(100% - 24px));
+  max-height: 53dvh; overflow: auto; padding: 18px 22px; border: 1px solid #e1edd152;
+  border-radius: 18px; background: #183e3deb; backdrop-filter: blur(8px); box-shadow: 0 7px 34px #15373538;
+}
+.lake-heading,.lake-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lake-heading h2 { margin: 0; font-size: 21px; letter-spacing: -.04em; color: #f9efd7; font-weight: 550; }
+.lake-card p { margin: 9px 0 12px; font-size: 13px; color: #deeadb; line-height: 1.6; }
+.lake-card button { border: 1px solid #d1e7d63d; background: transparent; color: #e8f0e1; border-radius: 8px; font-size: 12px; padding: 8px 11px; }
+.lake-heading button { border: 0; padding: 4px; }
+.lake-card button:hover { background: #e0e6c51c; }
+#lake-choices { margin: 0 0 13px; border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+#lake-choices label { position: relative; cursor: pointer; }
+#lake-choices input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#lake-choices span { display: block; padding: 7px 10px; border-radius: 16px; border: 1px solid #afc6b465; color: #e5edde; font-size: 12px; }
+#lake-choices input:focus-visible + span { outline: 3px solid #f0c576; outline-offset: 1px; }
+#lake-choices input:checked + span { background: #cee0c1; border-color: #cee0c1; color: #1f4238; }
+.lake-actions { justify-content: flex-start; flex-wrap: wrap; }
+.lake-actions .lake-primary { background: #f3d8a0; border-color: transparent; color: #314638; font-weight: 600; }
+.lake-actions .lake-primary:enabled:hover { background: #fee6b5; }
+#lake-checkout { margin-left: auto; border: 0; }
+@media (max-height:500px) { .lake-card { padding: 10px 15px; inset-block-end: 7px; max-height: 56dvh; } }
