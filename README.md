@@ -72,6 +72,14 @@ PowerShell에서는 `npm.cmd ci`, `npm.cmd run dev`를 사용할 수 있습니�
 
 기존 PC 서비스와의 충돌을 피하도록 기본 서버 포트를 3002로 설정했습니다. 클라이언트는 같은 origin의 `/socket.io`를 사용하고 Vite가 서버로 전달합니다. 일반 개발에는 `.env` 작성이 필요 없습니다. 별도 서버를 쓸 때 각 앱의 `.env.example`을 참고합니다.
 
+## 팀원과 같은 광장에서 만나기
+
+[Render에서 팀용 정원 배포](https://render.com/deploy?repo=https://github.com/ChoiPython/maeum)를 열어 팀 계정에서 무료 웹 서비스 한 개를 만듭니다. `render.yaml`이 웹 화면과 Socket.IO 서버를 같은 주소에 배포합니다. 서비스가 **Live**가 되면 대시보드에 표시된 HTTPS 주소를 팀원에게 공유하세요. 한 정원에는 최대 5명이 입장할 수 있습니다.
+
+두 기기에서 같은 주소에 접속해 정원에 들어가면 상단에 ‘함께 걷는 2명’이 표시됩니다. 입구 앞 **연결의 광장**에 둘 다 들어간 뒤 한쪽에서 응원을 보내면 상대방에게 카드가 도착합니다. 무료 인스턴스는 15분간 사용하지 않으면 잠들어 다음 방문 때 처음 열리는 데 시간이 걸릴 수 있습니다. [Render 무료 인스턴스 안내](https://render.com/docs/free)
+
+직접 서버에서 실행할 때는 저장소 루트에서 `npm ci --include=dev`, `npm run build`, `npm start`를 차례로 실행합니다. 운영 서버는 플랫폼의 `PORT`에서 웹 화면, `/socket.io/`, `/health`를 함께 제공합니다. 접속자와 응원 상태는 프로세스 메모리에 있으므로 인스턴스를 1개로 운영하며, 서버가 재시작되면 새 정원이 열립니다.
+
 ## 체험 확인
 
 1. ‘생각이 많고 답답해요’를 선택하고 지도 오른쪽 위 호수로 걸어가 잎을 띄웁니다.
@@ -87,7 +95,7 @@ npm run check
 
 준비자료 검사, 클라이언트/서버 타입 검사, 숲·호수 활동과 서버 테스트, 양쪽 빌드를 실행합니다. 테스트에는 실제 독립 Socket.IO 접속의 입장·이동·퇴장·인원 제한이 포함됩니다.
 
-빌드 결과는 `apps/client/dist`, `apps/server/dist`에 생성합니다. 빌드한 서버는 `npm run start --workspace @maeum/server`, 웹 미리보기는 `npm run preview --workspace @maeum/client`로 각각 실행합니다. 외부 배포에는 실제 서버와 `/socket.io` reverse proxy/HTTPS 설정이 필요합니다.
+빌드 결과는 `apps/client/dist`, `apps/server/dist`에 생성합니다. 빌드한 서버는 `npm run start --workspace @maeum/server`, 웹 미리보기는 `npm run preview --workspace @maeum/client`로 각각 실행합니다. 팀용 공개 배포에서는 위의 `npm start`로 웹과 실시간 서버를 함께 실행합니다.
 
 ## 구현 구조
 

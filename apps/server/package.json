@@ -9,5 +9,8 @@
     "build": "tsc",
     "start": "node dist/apps/server/src/index.js"
   },
-  "dependencies": { "socket.io": "4.8.4" }
+  "dependencies": {
+    "sirv": "3.0.2",
+    "socket.io": "4.8.4"
+  }
 }

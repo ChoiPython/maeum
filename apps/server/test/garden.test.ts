@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join as pathJoin } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { io, type Socket } from 'socket.io-client';
@@ -60,6 +63,29 @@ test('너무 빈번한 이동은 거절한다', () => {
   room.join('a', {}, 1000);
   for (let seq = 0; seq < 15; seq++) assert.equal(room.move('a', { x: 0, z: 18, yaw: 0, seq }, 1100), null);
   assert.equal(room.move('a', { x: 0, z: 18, yaw: 0, seq: 16 }, 1100), 'RATE_LIMITED');
+});
+
+test('배포 포트에서 화면·음원과 같은 호스트의 실시간 연결을 제공한다', async (t) => {
+  const directory = await mkdtemp(pathJoin(tmpdir(), 'maeum-server-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(pathJoin(directory, 'index.html'), '<title>마음정원</title>');
+  await writeFile(pathJoin(directory, 'shore.mp3'), Buffer.from([10, 20, 30, 40]));
+  const server = createGardenServer({ clientDirectory: directory });
+  const url = await server.listen(0);
+  t.after(() => server.close());
+  const home = await fetch(url);
+  assert.equal(home.status, 200);
+  assert.match(home.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(await home.text(), /마음정원/);
+  const audio = await fetch(url + '/shore.mp3', { headers: { Range: 'bytes=1-2' } });
+  assert.equal(audio.status, 206);
+  assert.deepEqual(Array.from(new Uint8Array(await audio.arrayBuffer())), [20, 30]);
+  assert.equal((await fetch(url + '/missing.js')).status, 404);
+  const handshake = url + '/socket.io/?EIO=4&transport=polling';
+  assert.equal((await fetch(handshake, { headers: { Origin: 'https://elsewhere.invalid' } })).status, 403);
+  const local = await fetch(handshake, { headers: { Origin: url } });
+  assert.equal(local.status, 200);
+  assert.match(await local.text(), /"sid"/);
 });
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;

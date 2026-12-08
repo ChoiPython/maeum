@@ -7,6 +7,7 @@
   "workspaces": ["apps/client", "apps/server"],
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "start": "node apps/server/dist/apps/server/src/index.js --web-root=apps/client/dist",
     "dev:client": "npm run dev --workspace @maeum/client",
     "dev:server": "npm run dev --workspace @maeum/server",
     "typecheck": "npm run typecheck --workspaces",

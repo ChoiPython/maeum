@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: maeum-garden
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
