@@ -34,7 +34,11 @@ dialog p { font-size: 14px; line-height: 1.9; color: #78816f; margin: 0 0 23px; 
 .primary:hover { background: #284b37; }
 .primary span { font-size: 18px; }
 .purpose { display: block; margin-top: 22px; font-size: 10px; line-height: 1.9; color: #8a8e7d; }
-.checkin-dialog { width: min(520px, calc(100vw - 32px)); padding: 30px 34px; }
+.checkin-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); padding: 30px 34px; overscroll-behavior: contain; }
+#checkin-title:focus { outline: none; }
+.checkin-alternatives { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; margin-top: 7px; }
+.checkin-alternatives button { color: #4c664d; font-size: 12px; padding: 7px 0; border: 0; background: transparent; }
+.checkin-alternatives button:hover { text-decoration: underline; }
 .checkin-dialog h1 { font-size: 25px; font-weight: 550; margin: 13px 0; letter-spacing: -1px; }
 .checkin-dialog p { font-size: 12px; margin-bottom: 16px; }
 .emotion-options { border: 0; padding: 0; margin: 0 0 18px; display: grid; gap: 7px; }
@@ -45,9 +49,6 @@ dialog p { font-size: 14px; line-height: 1.9; color: #78816f; margin: 0 0 23px; 
 .emotion-icon { font-size: 21px; width: 24px; text-align: center; color: #829469; }
 .selection-dot { width: 13px; height: 13px; border: 1px solid #b9c2ae; border-radius: 50%; margin-left: auto; }
 input:checked ~ .selection-dot { background: #658457; box-shadow: inset 0 0 0 3px #e7eddf; }
-.rating-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.rating-row label { font-size: 12px; }
-.rating-row small { display: block; font-size: 9px; color: #85917a; margin-top: 5px; }
 select { border: 1px solid #d4dccb; border-radius: 8px; color: #53674d; background: #f6f8ee; padding: 8px; font-size: 11px; }
 .skip { background: none; border: 0; width: 100%; color: #7e8a74; padding: 13px 0 0; font-size: 11px; }
 .location-card { position: fixed; top: 118px; left: 36px; max-width: 380px; padding: 19px 23px; border-radius: 18px; background: #f8f8eebd; border: 1px solid #ffffffb3; }

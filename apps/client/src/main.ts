@@ -1,6 +1,8 @@
 import './style.css';
 import { content, emotions, recommend, settings, zoneLabel } from '../../../shared/runtime.js';
-import type { EmotionId, Rating, SessionState, ZoneId } from '../../../shared/contracts.js';
+import type { EmotionId, SessionState, ZoneId } from '../../../shared/contracts.js';
+import { surveyQuestions } from '../../../shared/walk-survey.js';
+import { readSurveyAnswers, surveyFields } from './survey-fields.js';
 import { GardenSound } from './forest-sound.js';
 import { ForestBreathing } from './forest-breathing.js';
 import { GardenView } from './garden.js';
@@ -14,7 +16,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#garden')!;
 const breathing = new ForestBreathing();
 const gardenSound = new GardenSound();
 const initialSession = (): SessionState => ({
-  emotionId: null, worryId: null, before: { tension: null, comfort: null }, after: { tension: null, comfort: null },
+  emotionId: null, surveyEmotionId: null, worryId: null, before: {}, after: {}, encouragementSeed: Math.random(),
   visitedZones: [], breathing, lake: { status: 'idle' },
   support: { status: 'idle' }, muted: true, volume: settings.audio.defaultVolume,
 });
@@ -22,7 +24,6 @@ let session = initialSession();
 let entered = false;
 let connection: GardenConnection | null = null;
 let view: GardenView;
-const scoreOptions = '<option value="">응답 안 함</option>' + [1, 2, 3, 4, 5].map((value) => `<option value="${value}">${value}</option>`).join('');
 
 app.innerHTML = `
   <header class="topbar">
@@ -73,13 +74,27 @@ app.innerHTML = `
     <small class="purpose">${content.ui.purpose}<br>모든 활동은 건너뛰거나 종료할 수 있어요.</small>
   </dialog>
   <dialog class="checkin-dialog" id="checkin" aria-labelledby="checkin-title">
-    <span class="eyebrow">나의 마음 돌아보기</span><h1 id="checkin-title">지금, 어떤 마음인가요?</h1><p>가까운 마음을 하나 골라주세요. 선택하지 않아도 괜찮아요.</p>
-    <form id="checkin-form"><fieldset class="emotion-options"><legend class="sr-only">현재 감정</legend>
-      ${emotions.map((emotion, index) => `<label class="emotion-option"><input type="radio" name="emotion" value="${emotion.id}" /><span class="emotion-icon">${['◌', '≈', '✦', '☾', '♧'][index]}</span><span>${emotion.label}</span><span class="selection-dot"></span></label>`).join('')}
-    </fieldset>
-    <div class="rating-row"><label for="tension">${content.ratings.tension.question}<small>1 ${content.ratings.tension.lowLabel} · 5 ${content.ratings.tension.highLabel}</small></label><select id="tension">${scoreOptions}</select></div>
-    <div class="rating-row"><label for="comfort">${content.ratings.comfort.question}<small>1 ${content.ratings.comfort.lowLabel} · 5 ${content.ratings.comfort.highLabel}</small></label><select id="comfort">${scoreOptions}</select></div>
-    <button class="primary" type="submit">나의 산책 시작하기 <span>↗</span></button><button class="skip" type="button" id="skip">선택 없이 둘러보기</button></form>
+    <span class="eyebrow" id="checkin-eyebrow">산책 전 · 마음 고르기</span>
+    <h1 id="checkin-title" tabindex="-1">지금, 어떤 마음인가요?</h1>
+    <p id="checkin-detail">가장 가까운 마음을 하나 골라주세요.</p>
+    <form id="checkin-form">
+      <div id="checkin-emotions">
+        <fieldset class="emotion-options"><legend class="sr-only">현재 감정</legend>
+          ${emotions.map((emotion, index) => `<label class="emotion-option"><input type="radio" name="emotion" value="${emotion.id}" /><span class="emotion-icon" aria-hidden="true">${['◌', '≈', '✦', '☾', '♧'][index]}</span><span>${emotion.label}</span><span class="selection-dot"></span></label>`).join('')}
+          <label class="emotion-option" id="checkin-no-recommendation" hidden><input type="radio" name="emotion" value=""><span>추천 없이 자유롭게 걸을래요</span><span class="selection-dot"></span></label>
+        </fieldset>
+        <button class="primary" id="checkin-next" type="submit">산책 전 질문 보기</button>
+        <button class="skip" type="button" id="skip">선택 없이 둘러보기</button>
+      </div>
+      <div id="checkin-survey" hidden>
+        <div id="checkin-questions"></div>
+        <button class="primary" id="checkin-begin" type="submit">산책 시작하기 <span aria-hidden="true">↗</span></button>
+        <div class="checkin-alternatives">
+          <button type="button" id="checkin-back">마음 다시 고르기</button>
+          <button type="button" id="checkin-skip-survey">설문 건너뛰기</button>
+        </div>
+      </div>
+    </form>
   </dialog>
   <dialog id="forest-dialog" class="forest-dialog" aria-labelledby="forest-title">
     <div class="forest-heading"><h2 id="forest-title" tabindex="-1">햇살꽃 피우기</h2><div class="forest-exits"><button type="button" id="forest-leave">산책으로</button><button type="button" id="forest-finish">산책 마치기</button></div></div>
@@ -277,7 +292,7 @@ function updateRecommendation() {
 }
 function enterGarden() {
   if (!view) { showNotice('3D 정원을 표시하지 못했어요. 그래픽 가속과 WebGL 지원을 확인해주세요.'); return; }
-  if (checkin.open) checkin.close();
+  if (checkin.open) { checkin.close(); clearCheckinDraft(); }
   if (welcome.open) welcome.close();
   get('hud').hidden = false; get('finish-walk').hidden = false; updateRecommendation();
   if (!entered) {
@@ -302,28 +317,84 @@ function showGardenPanel(visible: boolean) {
 }
 get('perspective').addEventListener('click', () => view.navigation.togglePerspective());
 get('panel-toggle').addEventListener('click', () => showGardenPanel(get('garden-panel').hidden));
+const checkinForm = get<HTMLFormElement>('checkin-form');
+const questionContainer = get('checkin-questions');
+let draftSurveyEmotion: EmotionId | null | undefined;
+
+function selectedEmotion(): EmotionId | null {
+  return (checkinForm.querySelector<HTMLInputElement>('input[name="emotion"]:checked')?.value || null) as EmotionId | null;
+}
+
+function clearCheckinDraft() {
+  checkinForm.reset();
+  questionContainer.replaceChildren();
+  draftSurveyEmotion = undefined;
+}
+
+function showCheckinStep(step: 'emotion' | 'survey') {
+  const survey = step === 'survey';
+  checkin.dataset.step = step;
+  get('checkin-emotions').hidden = survey;
+  get('checkin-survey').hidden = !survey;
+  const emotion = selectedEmotion();
+  if (survey && emotion !== draftSurveyEmotion) {
+    questionContainer.innerHTML = surveyFields(surveyQuestions(emotion), {}, 'before');
+    draftSurveyEmotion = emotion;
+  }
+  get('checkin-eyebrow').textContent = entered ? '산책길 다시 고르기' : survey ? '산책 전 · 마음 살피기' : '산책 전 · 마음 고르기';
+  get('checkin-title').textContent = survey ? emotions.find(option => option.id === emotion)?.label ?? '지금의 마음을 살펴볼까요?' : '지금, 어떤 마음인가요?';
+  get('checkin-detail').textContent = entered ? '지금 고른 마음에 맞춰 산책길을 추천해요.' : survey
+    ? '지금 느끼는 정도를 골라주세요. 답하고 싶은 문항만 선택해도 돼요.' : '가장 가까운 마음을 골라주세요. 고르지 않으면 기본 질문으로 이어져요.';
+  get('checkin-no-recommendation').hidden = !entered;
+  get('checkin-next').textContent = entered ? '이 마음으로 산책 계속하기' : '산책 전 질문 보기';
+  get('skip').textContent = entered ? '취소하고 돌아가기' : '선택 없이 둘러보기';
+  checkin.scrollTop = 0;
+  if (checkin.open) get('checkin-title').focus({ preventScroll: true });
+}
+
 function openCheckin() {
   gardenSound.setZone(null);
   view?.navigation.setEnabled(false);
-  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="emotion"]')) input.checked = input.value === session.emotionId;
-  get<HTMLSelectElement>('tension').value = session.before.tension?.toString() ?? '';
-  get<HTMLSelectElement>('comfort').value = session.before.comfort?.toString() ?? '';
+  clearCheckinDraft();
+  for (const input of checkinForm.querySelectorAll<HTMLInputElement>('input[name="emotion"]')) {
+    input.checked = entered && input.value === (session.emotionId ?? '');
+  }
+  showCheckinStep('emotion');
   checkin.showModal();
+  get('checkin-title').focus({ preventScroll: true });
 }
+
+function startSurveyWalk(withAnswers: boolean) {
+  session.emotionId = selectedEmotion();
+  session.surveyEmotionId = session.emotionId;
+  session.before = withAnswers ? readSurveyAnswers(questionContainer) : {};
+  enterGarden();
+}
+
 get('start').addEventListener('click', () => { welcome.close(); openCheckin(); });
 get('change-emotion').addEventListener('click', openCheckin);
-get('checkin-form').addEventListener('submit', (event) => {
+get('checkin-back').addEventListener('click', () => showCheckinStep('emotion'));
+get('checkin-skip-survey').addEventListener('click', () => startSurveyWalk(false));
+checkinForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  session.emotionId = document.querySelector<HTMLInputElement>('input[name="emotion"]:checked')?.value as EmotionId ?? null;
-  const rating = (id: string): Rating | null => {
-    const value = Number(get<HTMLSelectElement>(id).value);
-    return Number.isInteger(value) && value >= 1 && value <= 5 ? value as Rating : null;
-  };
-  session.before = { tension: rating('tension'), comfort: rating('comfort') };
+  if (entered) {
+    session.emotionId = selectedEmotion();
+    enterGarden();
+  } else if (checkin.dataset.step === 'survey') {
+    startSurveyWalk(true);
+  } else {
+    showCheckinStep('survey');
+  }
+});
+get('skip').addEventListener('click', () => {
+  if (!entered) { session.emotionId = null; session.surveyEmotionId = null; session.before = {}; }
   enterGarden();
 });
-get('skip').addEventListener('click', () => { session.emotionId = null; session.before = { tension: null, comfort: null }; enterGarden(); });
-checkin.addEventListener('cancel', (event) => { event.preventDefault(); get('skip').click(); });
+checkin.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (checkin.dataset.step === 'survey') showCheckinStep('emotion');
+  else get('skip').click();
+});
 welcome.addEventListener('cancel', (event) => { event.preventDefault(); enterGarden(); });
 function resetWalk(startAgain: boolean) {
   if (forestDialog.open) leaveForest();
@@ -339,6 +410,7 @@ function resetWalk(startAgain: boolean) {
   view?.navigation.reset(); showGardenPanel(true); lastZone = null;
   get('finish-walk').hidden = true; delete get('connection').dataset.status;
   get('hud').hidden = true; get('connection').textContent = '혼자 둘러보는 정원';
+  clearCheckinDraft();
   if (startAgain) openCheckin();
   else if (!welcome.open) welcome.showModal();
 }

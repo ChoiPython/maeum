@@ -14,17 +14,18 @@ export type LakeStatus = 'idle' | 'selected' | 'animating' | 'completed' | 'skip
 export type SupportStatus = 'idle' | 'sending' | 'accepted' | 'failed' | 'skipped';
 export type ConnectionStatus = 'offline' | 'connecting' | 'online' | 'full';
 
-export interface Ratings {
-  tension: Rating | null;
-  comfort: Rating | null;
-}
+export type SurveyAnswers = Partial<Record<string, Rating | null>>;
 
 /** 개인 상태입니다. 네트워크 전송과 영구 저장에 사용하지 않습니다. */
 export interface SessionState {
   emotionId: EmotionId | null;
   worryId: WorryId | null;
-  before: Ratings;
-  after: Ratings;
+  /** 출발 때의 질문 묶음. 산책 중 추천 감정을 바꿔도 유지합니다. */
+  surveyEmotionId: EmotionId | null;
+  before: SurveyAnswers;
+  after: SurveyAnswers;
+  /** 새 산책을 시작할 때 한 번 뽑아 같은 결과에 같은 응원을 보여줍니다. */
+  encouragementSeed: number;
   visitedZones: ActivityZoneId[];
   breathing: { status: BreathingStatus; elapsedMs: number };
   lake: { status: LakeStatus };
