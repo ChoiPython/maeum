@@ -129,9 +129,11 @@ dialog.forest-dialog::backdrop { background: transparent; backdrop-filter: none;
 @media (max-width: 560px) {
   .welcome-dialog { padding: 25px; } .welcome-dialog h1 { font-size: 29px; }
   .checkin-dialog { padding: 22px; } .location-card { max-width: 190px; padding: 14px; }
-  .location-card h1 { font-size: 20px; } .side-panel { top: auto; bottom: 80px; width: 195px; }
+  .garden-ui:not([hidden]) { position: fixed; inset: auto 18px 18px; display: grid; gap: 8px; pointer-events: none; }
+  .garden-ui > * { pointer-events: auto; }
+  .location-card h1 { font-size: 20px; } .side-panel { position: static; justify-self: end; width: 195px; }
   .map-section, .quiet-note { display: none; } .recommendation { padding: 15px; }
-  .control-guide { max-width: calc(100vw - 36px); }
+  .control-guide { position: static; justify-self: start; max-width: 100%; }
   .top-actions { gap: 7px; } #finish-walk { padding: 8px 10px; font-size: 12px; }
   .brand small { display: none; } .brand-mark { width: 30px; height: 30px; font-size: 21px; }
 }
