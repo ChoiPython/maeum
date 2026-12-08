@@ -1,6 +1,7 @@
 import './style.css';
 import { content, emotions, recommend, settings, zoneLabel } from '../../../shared/runtime.js';
 import type { EmotionId, Rating, SessionState, ZoneId } from '../../../shared/contracts.js';
+import { ForestSound } from './forest-sound.js';
 import { ForestBreathing } from './forest-breathing.js';
 import { GardenView } from './garden.js';
 import { GardenConnection } from './network.js';
@@ -11,6 +12,7 @@ import { WalkCheckout } from './checkout.js';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#garden')!;
 const breathing = new ForestBreathing();
+const forestSound = new ForestSound();
 const initialSession = (): SessionState => ({
   emotionId: null, worryId: null, before: { tension: null, comfort: null }, after: { tension: null, comfort: null },
   visitedZones: [], breathing, lake: { status: 'idle' },
@@ -29,7 +31,10 @@ app.innerHTML = `
   </header>
   <main class="garden-ui" hidden id="hud">
     <section class="location-card"><span class="eyebrow">지금 머무는 곳</span><h1 id="zone-name">시작의 정원</h1><p id="zone-description">마음이 가는 길을 천천히 걸어보세요.</p>
-      <button class="forest-invite" id="forest-enter" aria-haspopup="dialog" hidden>햇살꽃 피우기 · 60초</button>
+      <div id="forest-tools" hidden>
+        <button class="forest-invite" type="button" id="forest-enter" aria-keyshortcuts="Space" aria-haspopup="dialog"><span id="forest-entry-label">햇살꽃 피우기 · 60초</span> <kbd>Space</kbd></button>
+        <div id="forest-sound-in-garden"></div>
+      </div>
       <button class="forest-invite" type="button" id="lake-enter" aria-haspopup="dialog" hidden>나뭇잎 띄우기</button>
       <button class="forest-invite" type="button" id="plaza-enter" aria-haspopup="dialog" hidden>광장 응원</button></section>
     <aside id="garden-panel" class="side-panel" aria-label="정원 안내">
@@ -58,6 +63,13 @@ app.innerHTML = `
     <p>서두르지 않아도 괜찮아요.<br>작은 산책에서 나만의 여유를 찾아보세요.</p>
     <div class="welcome-pills"><span>세 개의 작은 공간</span><span>나에게 맞는 산책</span><span>편안한 속도로</span></div>
     <button class="primary" id="start">정원에 들어가기 <span>↗</span></button>
+    <div id="forest-sound-at-start">
+      <div id="forest-sound-controls" class="forest-sound-controls">
+        <button type="button" id="forest-sound-toggle" aria-pressed="false">숲소리 켜기</button>
+        <label id="forest-volume-label" hidden>음량 <input type="range" id="forest-volume" min="0" max="100" step="1" value="${Math.round(forestSound.volume * 100)}"></label>
+        <span id="sound-feedback" role="status"></span>
+      </div>
+    </div>
     <small class="purpose">${content.ui.purpose}<br>모든 활동은 건너뛰거나 종료할 수 있어요.</small>
   </dialog>
   <dialog class="checkin-dialog" id="checkin" aria-labelledby="checkin-title">
@@ -70,10 +82,11 @@ app.innerHTML = `
     <button class="primary" type="submit">나의 산책 시작하기 <span>↗</span></button><button class="skip" type="button" id="skip">선택 없이 둘러보기</button></form>
   </dialog>
   <dialog id="forest-dialog" class="forest-dialog" aria-labelledby="forest-title">
-    <div class="forest-heading"><h2 id="forest-title">햇살꽃 피우기</h2><div class="forest-exits"><button type="button" id="forest-leave">산책으로</button><button type="button" id="forest-finish">산책 마치기</button></div></div>
+    <div class="forest-heading"><h2 id="forest-title" tabindex="-1">햇살꽃 피우기</h2><div class="forest-exits"><button type="button" id="forest-leave">산책으로</button><button type="button" id="forest-finish">산책 마치기</button></div></div>
     <div class="forest-cue"><span class="breath-seed" aria-hidden="true"></span><strong id="forest-cue" role="status"></strong><time id="forest-time"></time></div>
     <progress id="forest-progress" aria-label="햇살꽃 호흡 진행" max="60" value="0"></progress>
     <p id="forest-hint" aria-live="polite">빛이 오가는 동안 편한 속도로 숨을 쉬어보세요.</p>
+    <div id="forest-sound-in-session"></div>
     <div class="forest-actions"><button type="button" id="forest-offer">햇살 건네기</button><button type="button" id="forest-play">잠시 멈춤</button><button type="button" id="forest-restart">처음부터</button><button type="button" id="forest-skip">건너뛰기</button></div>
   </dialog>
   ${plazaMarkup}
@@ -91,6 +104,33 @@ const descriptions: Record<ZoneId, string> = {
 };
 const forestDialog = get<HTMLDialogElement>('forest-dialog');
 const forestEntry = get<HTMLButtonElement>('forest-enter');
+const soundControls = get('forest-sound-controls');
+const soundToggle = get<HTMLButtonElement>('forest-sound-toggle');
+const volumeSlider = get<HTMLInputElement>('forest-volume');
+function updateSoundControls() {
+  session.muted = !forestSound.enabled;
+  session.volume = forestSound.volume;
+  soundToggle.setAttribute('aria-pressed', String(forestSound.enabled));
+  soundToggle.textContent = forestSound.enabled ? '숲소리 끄기' : '숲소리 켜기';
+  get('forest-volume-label').hidden = !forestSound.enabled;
+  volumeSlider.value = String(Math.round(forestSound.volume * 100));
+  volumeSlider.setAttribute('aria-valuetext', volumeSlider.value + '%');
+}
+let soundToggleRequest = 0;
+soundToggle.addEventListener('click', async (event) => {
+  const request = ++soundToggleRequest;
+  const enable = !forestSound.enabled;
+  const currentSession = session;
+  const success = await forestSound.setEnabled(enable);
+  if (session !== currentSession || request !== soundToggleRequest) return;
+  updateSoundControls();
+  get('sound-feedback').textContent = enable && !success ? '소리를 재생할 수 없어요. 다시 눌러주세요.' : '';
+  if (event.detail && document.activeElement === soundToggle && !document.querySelector('dialog[open]')) canvas.focus();
+});
+volumeSlider.addEventListener('input', () => {
+  forestSound.setVolume(volumeSlider.valueAsNumber / 100);
+  updateSoundControls();
+});
 const durationSec = settings.activities.breathingDurationMs / 1000;
 get<HTMLProgressElement>('forest-progress').max = durationSec;
 let lastZone: ZoneId | null = null;
@@ -99,7 +139,10 @@ const lakeUI = new LakeUI(() => session, () => view, openCheckout);
 const plaza = new PlazaUI(() => connection, enabled => view.navigation.setEnabled(enabled),
   status => { session.support.status = status; }, openCheckout);
 const checkout = new WalkCheckout({
-  onReturn: () => view.navigation.setEnabled(true),
+  onReturn: () => {
+    view.navigation.setEnabled(true);
+    forestSound.setActive(lastZone === 'forest');
+  },
   onFinish: () => resetWalk(false),
   onRestart: () => resetWalk(true),
 });
@@ -107,6 +150,7 @@ function openCheckout() {
   if (!entered || checkout.isOpen) return;
   if (forestDialog.open) leaveForest();
   view.navigation.setEnabled(false);
+  forestSound.setActive(false);
   checkout.open(session, plaza.systemViewed, plaza.receivedSupport);
 }
 get('finish-walk').addEventListener('click', openCheckout);
@@ -121,7 +165,7 @@ function updateForestPanel() {
   const key = [status, seconds, inhale, gift].join('/');
   if (key === lastForestFrame) return;
   lastForestFrame = key;
-  forestEntry.textContent = status === 'completed' ? '피어난 꽃 보기' : status === 'paused' ? '햇살꽃 이어 피우기' : '햇살꽃 피우기 · 60초';
+  get('forest-entry-label').textContent = status === 'completed' ? '피어난 꽃 보기' : status === 'paused' ? '햇살꽃 이어 피우기' : '햇살꽃 피우기 · 60초';
   const cue = status === 'completed' ? '햇살꽃이 피었어요' : status === 'paused' ? '잠시 쉬는 중' : inhale ? '천천히 들이쉬어요' : '가볍게 내쉬어요';
   if (get('forest-cue').textContent !== cue) get('forest-cue').textContent = cue;
   get('forest-time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / 1:00';
@@ -140,19 +184,31 @@ function updateForestPanel() {
 function leaveForest() {
   breathing.pause(performance.now());
   if (forestDialog.open) forestDialog.close();
+  get('forest-sound-in-garden').append(soundControls);
   view.setForestFocus(false);
   view.navigation.setEnabled(entered && !checkin.open);
   updateForestPanel();
 }
 
-forestEntry.addEventListener('click', () => {
-  if (!entered || lastZone !== 'forest' || forestDialog.open) return;
+function startForest() {
+  if (!entered || lastZone !== 'forest' || document.hidden || document.querySelector('dialog[open]')) return;
   if (breathing.status === 'paused') breathing.resume(performance.now());
   else if (breathing.status !== 'completed') breathing.start(performance.now());
   view.navigation.setEnabled(false);
   view.setForestFocus(true);
   updateForestPanel();
+  get('forest-sound-in-session').append(soundControls);
   forestDialog.showModal();
+  get('forest-title').focus({ preventScroll: true });
+}
+forestEntry.addEventListener('click', startForest);
+window.addEventListener('keydown', (event) => {
+  if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target !== canvas && event.target !== document.body) return;
+  if (!entered || lastZone !== 'forest' || document.hidden || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  startForest();
 });
 get('forest-leave').addEventListener('click', leaveForest);
 forestDialog.addEventListener('cancel', (event) => { event.preventDefault(); leaveForest(); });
@@ -180,7 +236,8 @@ try {
     if (zone !== lastZone) {
       lakeUI.setZone(zone);
       plaza.setZone(zone);
-      forestEntry.hidden = zone !== 'forest';
+      get('forest-tools').hidden = zone !== 'forest';
+      forestSound.setActive(zone === 'forest' && entered && !checkin.open && !checkout.isOpen);
       lastZone = zone; get('zone-name').textContent = zoneLabel(zone); get('zone-description').textContent = descriptions[zone];
       if (['forest', 'lake', 'plaza'].includes(zone) && !session.visitedZones.includes(zone as 'forest' | 'lake' | 'plaza')) session.visitedZones.push(zone as 'forest' | 'lake' | 'plaza');
     }
@@ -219,6 +276,8 @@ function enterGarden() {
       plaza.snapshot(snapshot, selfId);
     }, () => view.navigation.respawn(), message => plaza.receive(message));
   }
+  get('forest-sound-in-garden').append(soundControls);
+  forestSound.setActive(lastZone === 'forest');
   view.navigation.setEnabled(true);
 }
 function showGardenPanel(visible: boolean) {
@@ -229,6 +288,7 @@ function showGardenPanel(visible: boolean) {
 get('perspective').addEventListener('click', () => view.navigation.togglePerspective());
 get('panel-toggle').addEventListener('click', () => showGardenPanel(get('garden-panel').hidden));
 function openCheckin() {
+  forestSound.setActive(false);
   view?.navigation.setEnabled(false);
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="emotion"]')) input.checked = input.value === session.emotionId;
   get<HTMLSelectElement>('tension').value = session.before.tension?.toString() ?? '';
@@ -257,6 +317,9 @@ function resetWalk(startAgain: boolean) {
   checkout.close();
   breathing.reset(); updateForestPanel();
   connection?.dispose(); connection = null; entered = false; session = initialSession();
+  forestSound.reset(); updateSoundControls();
+  get('sound-feedback').textContent = '';
+  get('forest-sound-at-start').append(soundControls);
   view?.snapshot({ players: [], serverTimeMs: Date.now() }, ''); view?.navigation.setEnabled(false);
   view?.navigation.reset(); showGardenPanel(true); lastZone = null;
   get('finish-walk').hidden = true; delete get('connection').dataset.status;
@@ -280,5 +343,5 @@ function showDirections(zone: keyof typeof directions | null) {
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-destination]')) {
   button.addEventListener('click', () => showDirections(button.dataset.destination as keyof typeof directions));
 }
-window.addEventListener('beforeunload', () => { connection?.dispose(); lakeUI.dispose(); view?.dispose(); });
+window.addEventListener('beforeunload', () => { connection?.dispose(); lakeUI.dispose(); forestSound.dispose(); view?.dispose(); });
 welcome.showModal();

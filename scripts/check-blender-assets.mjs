@@ -28,10 +28,21 @@ for (const asset of manifest.assets) {
   assert.equal(buffer.readUInt32LE(16), 0x4e4f534a, `${asset.id}: JSON chunk`);
   const json = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)));
   assert.match(json.asset.generator, /Blender/i, `${asset.id}: Blender exporter 확인`);
-  assert.equal(json.meshes.length, 1, `${asset.id}: 웹용 메시 결합`);
-  assert.ok(json.meshes[0].primitives.length > 0, `${asset.id}: 빈 모델`);
+  const visitor = asset.id === 'garden-visitor';
+  assert.equal(json.meshes.length, visitor ? 9 : 1, `${asset.id}: 웹용 메시 수`);
+  assert.equal(json.meshes.length, asset.runtimeMeshCount);
+  assert.ok(json.meshes.every(mesh => mesh.primitives.length > 0), `${asset.id}: 빈 모델`);
+  if (visitor) {
+    const node = name => json.nodes.findIndex(item => item.name === 'Visitor' + name);
+    assert.ok(node('Body') >= 0);
+    for (const side of ['L', 'R']) {
+      for (const [parent, child] of [['Shoulder', 'Elbow'], ['Hip', 'Knee']]) {
+        assert.ok(json.nodes[node(parent + side)]?.children?.includes(node(child + side)), '방문자 관절 ' + child + side);
+      }
+    }
+  }
   assert.ok(!json.images?.length, `${asset.id}: 외부 텍스처 없는 기본 재질`);
-  assert.ok(!json.animations?.length, `${asset.id}: 현재 정적 모델`);
+  assert.ok(!json.animations?.length, `${asset.id}: 런타임 절차 모션을 위한 모델`);
   assert.ok(asset.blenderDimensionsXYZ.every((value) => Number.isFinite(value) && value > 0), `${asset.id}: 크기`);
   assert.ok(asset.bytes < 2_000_000, `${asset.id}: 모델당 2MB 예산`);
   bytes += buffer.length;

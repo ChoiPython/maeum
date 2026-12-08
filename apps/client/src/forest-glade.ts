@@ -58,6 +58,8 @@ export class ForestGlade {
   private heart: THREE.Mesh;
   private horizon: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
   private sunlight = new THREE.Group();
+  private sunHalo = new THREE.SpriteMaterial({ color: '#fff1b2', transparent: true, depthWrite: false, toneMapped: false });
+  private sunDisc = new THREE.MeshBasicMaterial({ color: '#fff6c7', transparent: true, depthWrite: false, fog: false, toneMapped: false });
   private lantern: THREE.PointLight;
   private halo: THREE.Sprite;
   private gift = new THREE.Group();
@@ -282,10 +284,10 @@ export class ForestGlade {
       shaft.rotation.order = 'YXZ'; shaft.rotation.set(-.20, .40, .52);
       shaft.renderOrder = 2; this.root.add(shaft);
     }
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#fff1b2',
-      transparent: true, opacity: .88, depthWrite: false, toneMapped: false }));
+    this.sunHalo.map = glow;
+    const sun = new THREE.Sprite(this.sunHalo);
     sun.position.set(-37, 14.5, -53); sun.scale.setScalar(26);
-    const disc = new THREE.Mesh(new THREE.SphereGeometry(2, 32, 16), new THREE.MeshBasicMaterial({ color:'#fff6c7', toneMapped:false, fog:false }));
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(2, 32, 16), this.sunDisc);
     disc.position.copy(sun.position); this.sunlight.add(sun, disc); this.root.add(this.sunlight);
     return mat;
   }
@@ -309,11 +311,15 @@ export class ForestGlade {
     this.camera.updateProjectionMatrix();
   }
 
-  update(activity: ForestBreathing, delta: number, distance: number, focused: boolean, eyeLevel: boolean, sky: THREE.Color, fog: THREE.FogExp2) {
-    const local = focused ? 1 : 1 - THREE.MathUtils.smoothstep(distance, 7, 16);
-    this.horizon.visible = local > 0 && (focused || eyeLevel);
-    this.horizon.material.opacity = local;
+  update(activity: ForestBreathing, delta: number, distance: number, forestPresence: number, focused: boolean, horizonWeight: number, sky: THREE.Color, fog: THREE.FogExp2) {
+    const nearClearing = 1 - THREE.MathUtils.smoothstep(distance, 7, 16);
+    const local = focused ? 1 : Math.max(nearClearing, forestPresence * .9);
+    const horizonOpacity = local * (focused ? 1 : horizonWeight);
+    this.horizon.visible = horizonOpacity > .001;
+    this.horizon.material.opacity = horizonOpacity;
     this.sunlight.visible = this.horizon.visible;
+    this.sunHalo.opacity = .88 * horizonOpacity;
+    this.sunDisc.opacity = horizonOpacity;
     this.lantern.visible = distance < 20 || focused;
     const active = activity.status !== 'idle' && activity.status !== 'skipped';
     const progress = active ? activity.progress : 0;

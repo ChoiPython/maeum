@@ -101,9 +101,9 @@
     {
       "id": "garden-visitor",
       "file": "garden-visitor.glb",
-      "bytes": 55448,
+      "bytes": 68404,
       "sourceMeshCount": 14,
-      "runtimeMeshCount": 1,
+      "runtimeMeshCount": 9,
       "triangles": 1560,
       "blenderDimensionsXYZ": [
         0.83,

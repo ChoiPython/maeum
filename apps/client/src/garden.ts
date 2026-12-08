@@ -3,8 +3,9 @@ import { BlenderModels, disposeObjectResources, type BlenderAssetId } from './bl
 import { LakeScene } from './lake-scene.js';
 import { ForestGlade } from './forest-glade.js';
 import type { ForestBreathing } from './forest-breathing.js';
+import { GardenVisitor } from './garden-visitor.js';
 import { GardenNavigation } from './navigation.js';
-import { settings, zoneAt } from '../../../shared/runtime.js';
+import { settings } from '../../../shared/runtime.js';
 import type { AvatarMove, GardenSnapshot, ZoneId } from '../../../shared/contracts.js';
 
 const makeMaterial = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true });
@@ -19,19 +20,6 @@ function tree() {
   const crown = new THREE.Mesh(crownGeometry, pineGreen);
   crown.position.y = 2.2;
   group.add(trunk, crown);
-  return group;
-}
-function avatar(color: string) {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 4, 8), makeMaterial(color));
-  body.position.y = 0.7;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), makeMaterial('#f3dec2'));
-  head.position.y = 1.34;
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.48, 20),
-    new THREE.MeshBasicMaterial({ color: '#3e5c46', transparent: true, opacity: 0.22 }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.045;
-  group.add(body, head, shadow);
   return group;
 }
 function label(text: string) {
@@ -63,8 +51,9 @@ export class GardenView {
   private scene = new THREE.Scene();
   private renderer: THREE.WebGLRenderer;
   private camera = new THREE.PerspectiveCamera(settings.world.camera.followFov, window.innerWidth / window.innerHeight, 0.1, 180);
-  private player = avatar('#355e4b');
-  private remotes = new Map<string, { group: THREE.Group; target: THREE.Vector3 }>();
+  private player = new GardenVisitor('#355e4b');
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private remotes = new Map<string, { group: GardenVisitor; target: THREE.Vector3 }>();
   readonly navigation: GardenNavigation;
   private zone: ZoneId = 'entry';
   private previous = performance.now();
@@ -136,8 +125,8 @@ export class GardenView {
       if (leaf) this.lake.setLeafModel(leaf);
       const flowers = this.models.create('flower-patch');
       if (flowers) this.forest.addFlowerPatch(flowers);
-      this.replaceAvatar(this.player, '#355e4b');
-      for (const remote of this.remotes.values()) this.replaceAvatar(remote.group, '#b38a60');
+      this.player.setModel(this.models.create('garden-visitor'));
+      for (const remote of this.remotes.values()) remote.group.setModel(this.models.create('garden-visitor'));
       this.renderer.shadowMap.needsUpdate = true;
       this.canvas.dataset.model = failed.length ? 'fallback' : 'ready';
       this.canvas.dataset.modelSource = 'blender';
@@ -231,19 +220,25 @@ export class GardenView {
     this.frame = requestAnimationFrame(this.animate);
     const now = performance.now();
     const delta = Math.min((now - this.previous) / 1000, 0.08); this.previous = now;
-    this.navigation.update(delta);
+    const prevX = this.player.position.x, prevZ = this.player.position.z;
+    this.zone = this.navigation.update(delta);
+    this.player.animateStep(delta, this.player.position.x - prevX, this.player.position.z - prevZ, this.reducedMotion.matches);
     const { x, z } = this.player.position;
-    this.zone = zoneAt(x, z);
     this.canvas.dataset.zone = this.zone;
     this.canvas.dataset.playerX = x.toFixed(2); this.canvas.dataset.playerZ = z.toFixed(2);
     this.callback({ x, z, yaw: this.player.rotation.y }, this.zone);
     for (const { group, target } of this.remotes.values()) {
+      const oldX = group.position.x, oldZ = group.position.z;
       group.position.lerp(target, 1 - Math.exp(-12 * delta));
+      group.animateStep(delta, group.position.x - oldX, group.position.z - oldZ, this.reducedMotion.matches);
       // Visitors share the spawn point. Keep nearby hats and faces out of the eye-level camera.
       group.visible = this.player.visible || group.position.distanceToSquared(this.player.position) > 0.75 ** 2;
     }
     const center = this.forest.root.position;
-    this.forest.update(this.breathing, delta, Math.hypot(x - center.x, z - center.z), this.focus === 'forest', !this.player.visible,
+    const forestPresence = this.navigation.forestPresence;
+    for (const sign of this.signs) sign.material.opacity = 1 - THREE.MathUtils.smoothstep(forestPresence, .2, .86);
+    this.forest.update(this.breathing, delta, Math.hypot(x - center.x, z - center.z), forestPresence,
+      this.focus === 'forest', this.player.visible ? THREE.MathUtils.smoothstep(this.navigation.forestFraming, .4, .9) : 1,
       this.scene.background as THREE.Color, this.scene.fog as THREE.FogExp2);
     this.lake.update(now, delta);
     const camera = this.focus === 'forest' ? this.forest.camera : this.focus === 'lake' ? this.lake.camera : this.camera;
@@ -263,51 +258,22 @@ export class GardenView {
       present.add(player.id);
       let remote = this.remotes.get(player.id);
       if (!remote) {
-        const group = avatar('#b38a60'); this.replaceAvatar(group, '#b38a60'); group.position.set(player.x, 0, player.z);
+        const group = new GardenVisitor('#b38a60'); group.setModel(this.models.create('garden-visitor')); group.position.set(player.x, 0, player.z);
         remote = { group, target: group.position.clone() }; this.remotes.set(player.id, remote); this.visitors.add(group);
       }
       remote.target.set(player.x, 0, player.z); remote.group.rotation.y = player.yaw;
     }
     for (const [id, remote] of this.remotes) {
-      if (!present.has(id)) { this.visitors.remove(remote.group); this.releaseAvatar(remote.group); this.remotes.delete(id); }
+      if (!present.has(id)) { this.visitors.remove(remote.group); remote.group.dispose(); this.remotes.delete(id); }
     }
     this.canvas.dataset.remoteCount = String(this.remotes.size);
-  }
-  private replaceAvatar(target: THREE.Group, color: string) {
-    if (target.userData.blenderAvatar) return;
-    const model = this.models.create('garden-visitor');
-    if (!model) return;
-    this.releaseAvatar(target);
-    target.clear();
-    const ownedMaterials: THREE.Material[] = [];
-    model.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      object.castShadow = false;
-      const tint = (material: THREE.Material) => {
-        if (material.name !== 'Visitor_Coat' || !(material instanceof THREE.MeshStandardMaterial)) return material;
-        const copy = material.clone(); copy.color.set(color); ownedMaterials.push(copy); return copy;
-      };
-      object.material = Array.isArray(object.material) ? object.material.map(tint) : tint(object.material);
-    });
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20),
-      new THREE.MeshBasicMaterial({ color: '#344e36', opacity: 0.24, transparent: true }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.045;
-    ownedMaterials.push(shadow.material);
-    target.add(model, shadow);
-    target.userData.blenderAvatar = true;
-    target.userData.ownedMaterials = ownedMaterials;
-    target.userData.ownedGeometry = shadow.geometry;
-  }
-  private releaseAvatar(target: THREE.Group) {
-    if (target.userData.blenderAvatar) {
-      (target.userData.ownedMaterials as THREE.Material[]).forEach((material) => material.dispose());
-      (target.userData.ownedGeometry as THREE.BufferGeometry).dispose();
-    } else disposeObjectResources(target);
   }
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.frame);
     this.navigation.dispose(); this.forest.dispose(); this.lake.dispose();
     window.removeEventListener('resize', this.resize);
+    this.player.dispose();
+    for (const { group } of this.remotes.values()) group.dispose();
     disposeObjectResources(this.scene); this.models.dispose(); this.renderer.dispose();
   }
 }
