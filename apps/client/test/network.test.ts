@@ -45,7 +45,10 @@ test('느린 polling에서 멈춘 위치가 확정되고 이동 직후의 응원
   const peer = io(url, { transports: ['polling'], autoConnect: false, reconnection: false });
   const move = server.room.move.bind(server.room);
   server.room.move = (id, payload, now) => {
-    moves.set(id, (moves.get(id) ?? 0) + 1);
+    const attempts = (moves.get(id) ?? 0) + 1;
+    moves.set(id, attempts);
+    // Model the first sample being rejected even on a heavily delayed test runner.
+    if (id === self && attempts === 1) return 'INVALID_PAYLOAD';
     return move(id, payload, now);
   };
   let walking: ReturnType<typeof setInterval> | undefined;
@@ -54,7 +57,7 @@ test('느린 polling에서 멈춘 위치가 확정되고 이동 직후의 응원
     const joined = await peer.timeout(4000).emitWithAck('garden:join', {});
     assert(joined.ok);
     await until(() => online);
-    // At first this jump is too fast for the server. Keep reporting the stationary frame.
+    // Keep reporting the same stationary frame until a snapshot confirms it.
     walking = setInterval(() => walker.move(target), 20);
     await until(() => verified);
     const transmitted = moves.get(self) ?? 0;
